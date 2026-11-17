@@ -1,0 +1,845 @@
+"""Experiment 013 driver: the single entry point on the study computer.
+
+Usage (repo root):
+    E013="uv run python experiments/013-scraper-vs-subscriber/harness/e013.py"
+    $E013 status [--offline]
+    $E013 config --serpapi-location "Pittsburgh,Pennsylvania,United States"
+    $E013 schedule --day D --date YYYY-MM-DD --copilot HH:MM --gemini HH:MM [--tz ZONE]
+    $E013 run --day D --platform copilot|gemini [--allow-unscheduled]
+    $E013 tick                       # launchd runs this every 10 minutes
+    $E013 ingest --day D [--platform copilot|gemini] [--date YYYY-MM-DD]
+    $E013 kit                        # builds raw/kit/e013-kit/ and raw/kit/e013-kit.zip
+    $E013 launchd-plist              # prints the launchd job (never installs it)
+    $E013 smoke --arm cp_search|gm_free [--location L]   # one NON-study prompt
+
+Days: ``pilot`` (10 prompts) and ``w1``, ``w2``, ``w3`` (40). Each day has two blocks, one
+per platform, in ``exp013.BLOCK_ORDER``. When a block starts, the platform's automated
+arm starts on the study computer: ``cp_search`` (SerpApi, ``collect_serpapi.py``) for
+Copilot and ``gm_free`` (DataForSEO, ``collect_dataforseo.py``) for Gemini. ``tick`` does
+that at the booked start time, on the booked date only.
+
+Files, all in the main checkout's ``data/raw/`` (``exp013.raw_dir()``): ``config.json``
+(SerpApi location), ``schedule.json`` (bookings), ``tick_state.json`` (which blocks have
+started), ``tick.log`` (one line per tick action), ``tick.lock``, the ledgers and raw
+responses of both arms, ``ui_exports/<day>/`` (the collector's files, as uploaded) and
+``answers/<arm>/<day>/<item>.json`` (ingested hand answers).
+"""
+
+from __future__ import annotations
+
+import argparse
+import fcntl
+import json
+import os
+import shutil
+import subprocess
+import sys
+import zipfile
+from datetime import date, datetime, time, timezone
+from pathlib import Path
+from xml.sax.saxutils import escape as xml_escape
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import exp013  # noqa: E402
+
+LAUNCHD_LABEL = "io.spyglasses.aeo-exp013"
+TICK_INTERVAL_S = 600
+#: Wave rule (spec, wave procedure): each wave's first block starts 10:00 to 14:00 ET.
+WAVE_WINDOW_ET = (time(10, 0), time(14, 0))
+WAVE_SPAN_DAYS = 14
+#: Docs copied into the kit when they exist (written separately; a missing one warns).
+KIT_DOCS = {
+    "kit_start_here.md": "START HERE.md",
+    "cowork_guide.md": "guide/cowork_guide.md",
+    "collection_protocol.md": "guide/collection_protocol.md",
+}
+KIT_TOOLS = ("exports.py", "check_exports.py")
+
+
+# ---------------------------------------------------------------- schedule rules
+
+
+def parse_hhmm(s: str) -> time:
+    try:
+        hh, mm = s.strip().split(":")
+        return time(int(hh), int(mm))
+    except (ValueError, AttributeError):
+        raise ValueError(f"time must be HH:MM (24-hour), not {s!r}") from None
+
+
+def block_start(entry: dict, platform: str) -> datetime:
+    """The booked start of one block as an aware datetime."""
+    tz = ZoneInfo(entry["tz"])
+    return datetime.combine(date.fromisoformat(entry["date"]), parse_hhmm(entry[platform]), tzinfo=tz)
+
+
+def validate_booking(day: str, entry: dict, existing: dict, frozen: bool) -> list[str]:
+    """Problems with booking ``entry`` ({date, tz, copilot, gemini}) for ``day``, given the
+    other bookings ``existing`` (day -> entry). Empty list = OK. Pure (spec rules):
+
+    - both blocks are on the date, and the block order is ``exp013.BLOCK_ORDER[day]``
+      (the first block starts earlier);
+    - waves only once the spec is frozen; a wave's first block starts 10:00 to 14:00
+      America/New_York; one wave per day and no wave the day after another; every wave
+      within 14 days of w1 (w1 is booked first and comes first); waves after the pilot.
+      The pilot has no time-window rule.
+    """
+    errors: list[str] = []
+    if day not in exp013.DAYS:
+        return [f"unknown day {day!r}; expected one of {exp013.DAYS}"]
+    try:
+        the_date = date.fromisoformat(entry["date"])
+    except (ValueError, KeyError, TypeError):
+        return [f"date must be YYYY-MM-DD, not {entry.get('date')!r}"]
+    try:
+        ZoneInfo(entry["tz"])
+    except (ZoneInfoNotFoundError, KeyError, ValueError):
+        return [f"unknown time zone {entry.get('tz')!r}"]
+    try:
+        starts = {p: block_start(entry, p) for p in exp013.PLATFORMS}
+    except ValueError as e:
+        return [str(e)]
+    first, second = exp013.BLOCK_ORDER[day]
+    if not starts[first] < starts[second]:
+        errors.append(f"{day} starts with the {first} block: --{first} must be earlier than "
+                      f"--{second}")
+    if day not in exp013.WAVES:
+        return errors
+    if not frozen:
+        errors.append("waves can be booked only after the spec is frozen (spec header "
+                      "'Frozen commit' is 'not yet')")
+    et = ZoneInfo(exp013.STUDY_TZ)
+    first_et = starts[first].astimezone(et)
+    lo, hi = WAVE_WINDOW_ET
+    if not (lo <= first_et.time() <= hi):
+        errors.append(f"a wave's first block must start between {lo:%H:%M} and {hi:%H:%M} "
+                      f"Eastern; {first_et:%H:%M} ET was given")
+    waves = {d: date.fromisoformat(e["date"]) for d, e in existing.items()
+             if d in exp013.WAVES and d != day}
+    waves[day] = the_date
+    for other, d in waves.items():
+        if other != day and abs((d - the_date).days) <= 1:
+            errors.append(f"{day} on {the_date} is on or next to {other} ({d}); waves need a "
+                          "day off between them")
+    if "w1" not in waves:
+        errors.append("book w1 first; every wave must be within 14 days of w1")
+    else:
+        w1 = waves["w1"]
+        for other, d in sorted(waves.items()):
+            if d < w1:
+                errors.append(f"{other} ({d}) is before w1 ({w1})")
+            elif (d - w1).days > WAVE_SPAN_DAYS:
+                errors.append(f"{other} ({d}) is more than {WAVE_SPAN_DAYS} days after w1 ({w1})")
+    order = [w for w in exp013.WAVES if w in waves]
+    for a, b in zip(order, order[1:]):
+        if waves[a] >= waves[b]:
+            errors.append(f"{b} ({waves[b]}) must come after {a} ({waves[a]})")
+    pilot = existing.get("pilot")
+    if pilot and day != "pilot":
+        if the_date <= date.fromisoformat(pilot["date"]):
+            errors.append(f"{day} ({the_date}) must come after the pilot ({pilot['date']})")
+    return sorted(set(errors), key=errors.index)
+
+
+# ---------------------------------------------------------------- tick rules
+
+
+def due_actions(schedule: dict, state: dict, now: datetime) -> list[dict]:
+    """What ``tick`` should do now. Pure.
+
+    ``schedule``: ``{"days": {day: {date, tz, copilot, gemini}}}``.
+    ``state``: ``{"started": {day: {platform: {...}}}, "cp_search_open": {day: n},
+    "gm_free_open": {day: n}, "gm_free_pending": n}`` (open = prompts with no answer and
+    attempts left; pending = DataForSEO tasks submitted and not yet collected).
+    ``now``: an aware datetime.
+
+    Rules: start a block's arm when ``now`` is at or after its booked start, on the
+    booked date only, if it has not been started; retry ``cp_search`` and resubmit
+    ``gm_free`` prompts still open for blocks already started, on the booked date only;
+    collect pending ``gm_free`` tasks on any day (collecting is not submitting).
+    """
+    started = state.get("started") or {}
+    starts, retries, resubmits = [], [], []
+    for day in exp013.DAYS:
+        entry = (schedule.get("days") or {}).get(day)
+        if not entry:
+            continue
+        tz = ZoneInfo(entry["tz"])
+        on_date = now.astimezone(tz).date() == date.fromisoformat(entry["date"])
+        if not on_date:
+            continue
+        for platform in exp013.BLOCK_ORDER[day]:
+            at = block_start(entry, platform)
+            if platform not in (started.get(day) or {}):
+                if now >= at:
+                    starts.append((at, {"action": "start", "day": day, "platform": platform}))
+            elif platform == "copilot" and (state.get("cp_search_open") or {}).get(day, 0) > 0:
+                retries.append({"action": "retry", "day": day, "platform": "copilot"})
+            elif platform == "gemini" and (state.get("gm_free_open") or {}).get(day, 0) > 0:
+                resubmits.append({"action": "resubmit", "day": day, "platform": "gemini"})
+    out = [a for _at, a in sorted(starts, key=lambda x: x[0])] + retries
+    if (state.get("gm_free_pending") or 0) > 0:
+        out.append({"action": "collect", "day": None, "platform": "gemini"})
+    return out + resubmits
+
+
+def load_tick_state() -> dict:
+    state = exp013.read_json(exp013.tick_state_path(), {}) or {}
+    state.setdefault("started", {})
+    return state
+
+
+def mark_started(day: str, platform: str, by: str) -> None:
+    state = load_tick_state()
+    state["started"].setdefault(day, {})[platform] = {"at": exp013.now_iso(), "by": by}
+    exp013.write_json(exp013.tick_state_path(), state)
+
+
+def current_state(schedule: dict) -> dict:
+    """The ``state`` argument of :func:`due_actions`, from the ledgers (fast: no pandas)."""
+    import collect_dataforseo as cd
+    import collect_serpapi as cs
+
+    ts = load_tick_state()
+    state = {"started": ts["started"], "cp_search_open": {}, "gm_free_open": {},
+             "gm_free_pending": len(cd.pending())}
+    for day in schedule.get("days") or {}:
+        done = ts["started"].get(day) or {}
+        if "copilot" in done:
+            state["cp_search_open"][day] = len(cs.open_items(day))
+        if "gemini" in done:
+            state["gm_free_open"][day] = len(cd.open_items(day))
+    return state
+
+
+class Lock:
+    """Non-blocking ``raw/tick.lock`` (fcntl), held by ``tick`` and ``run``."""
+
+    def __init__(self):
+        self.path = exp013.raw_dir() / "tick.lock"
+        self.fh = None
+
+    def acquire(self) -> bool:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.fh = self.path.open("a")
+        try:
+            fcntl.flock(self.fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except OSError:
+            self.fh.close()
+            self.fh = None
+            return False
+
+    def release(self) -> None:
+        if self.fh:
+            fcntl.flock(self.fh, fcntl.LOCK_UN)
+            self.fh.close()
+            self.fh = None
+
+
+def tick_log(msg: str) -> None:
+    line = f"{exp013.now_iso()} {msg}"
+    print(line, flush=True)
+    path = exp013.raw_dir() / "tick.log"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a") as f:
+        f.write(line + "\n")
+
+
+def execute(action: dict, log=print) -> str:
+    """Run one tick action; returns a one-line result."""
+    import collect_dataforseo as cd
+    import collect_serpapi as cs
+
+    kind, day, platform = action["action"], action.get("day"), action["platform"]
+    if kind == "start":
+        mark_started(day, platform, "tick")
+    if platform == "copilot":
+        s = cs.run_day(day, log=log)
+        return f"{s['usable']}/{s['expected']} usable, {s['open']} open"
+    if kind == "collect":
+        still = cd.collect_once(log=log)
+        return f"{still} still pending"
+    n = cd.submit(day, log=log)
+    return f"{n} submitted"
+
+
+# ---------------------------------------------------------------- commands
+
+
+def cmd_tick(a) -> int:
+    raw = exp013.raw_dir()
+    if not raw.exists():
+        return 0
+    lock = Lock()
+    if not lock.acquire():
+        return 0  # a run or another tick is busy; the next tick picks up
+    try:
+        schedule = exp013.load_schedule()
+        if not schedule["days"]:
+            return 0
+        actions = due_actions(schedule, current_state(schedule), datetime.now(timezone.utc))
+        for act in actions:
+            what = f"{act['action']} {act.get('day') or 'all'} {act['platform']}"
+            try:
+                tick_log(f"{what}: {execute(act)}")
+            except SystemExit as e:  # a guard refused (cap, quota, missing config)
+                tick_log(f"{what}: REFUSED {e}")
+            except Exception as e:  # noqa: BLE001  keep going; the next tick retries
+                tick_log(f"{what}: ERROR {type(e).__name__}: {str(e)[:300]}")
+        return 0
+    finally:
+        lock.release()
+
+
+def cmd_schedule(a) -> int:
+    entry = {"date": a.date, "tz": a.tz, "copilot": a.copilot, "gemini": a.gemini}
+    sched = exp013.load_schedule()
+    existing = {d: e for d, e in sched["days"].items() if d != a.day}
+    errors = validate_booking(a.day, entry, existing, exp013.is_frozen())
+    if errors:
+        print(f"not booked: {a.day}")
+        for e in errors:
+            print(f"  - {e}")
+        return 1
+    entry["copilot"] = parse_hhmm(a.copilot).strftime("%H:%M")
+    entry["gemini"] = parse_hhmm(a.gemini).strftime("%H:%M")
+    entry["updated_at"] = exp013.now_iso()
+    sched["days"][a.day] = entry
+    exp013.write_json(exp013.schedule_path(), sched)
+    started = load_tick_state()["started"].get(a.day)
+    if started:
+        print(f"note: {a.day} already has started blocks ({', '.join(started)}); those are "
+              "not started again")
+    print(f"booked {a.day}")
+    print_schedule(sched)
+    return 0
+
+
+def print_schedule(sched: dict) -> None:
+    started = load_tick_state()["started"]
+    et = ZoneInfo(exp013.STUDY_TZ)
+    for day in exp013.DAYS:
+        e = sched["days"].get(day)
+        if not e:
+            print(f"  {day:6} not booked")
+            continue
+        parts = []
+        for p in exp013.BLOCK_ORDER[day]:
+            mark = " (started)" if p in (started.get(day) or {}) else ""
+            parts.append(f"{p} {e[p]}{mark}")
+        first_et = block_start(e, exp013.BLOCK_ORDER[day][0]).astimezone(et)
+        print(f"  {day:6} {e['date']} {e['tz']}: " + ", then ".join(parts)
+              + (f"  [first block {first_et:%H:%M} ET]" if e["tz"] != exp013.STUDY_TZ else ""))
+
+
+def cmd_config(a) -> int:
+    import collect_serpapi as cs
+
+    row = cs.find_location(a.serpapi_location)
+    canonical = row["canonical_name"]
+    cfg = exp013.load_config()
+    used = {r.get("location") for r in exp013.read_jsonl(cs.ledger_path())}
+    if used and used != {canonical} and not a.force:
+        print(f"refused: study searches already used {sorted(used)}; the location must not "
+              "change during the study (pass --force only for a logged deviation)")
+        return 1
+    cfg.update({"serpapi_location": canonical, "serpapi_location_id": row.get("id"),
+                "serpapi_location_checked_at": exp013.now_iso()})
+    exp013.write_json(exp013.config_path(), cfg)
+    print(f"serpapi_location = {canonical} (reach {row.get('reach')})")
+    return 0
+
+
+def _today_in(entry: dict) -> date:
+    return datetime.now(ZoneInfo(entry["tz"])).date()
+
+
+def cmd_run(a) -> int:
+    sched = exp013.load_schedule()["days"]
+    entry = sched.get(a.day)
+    if entry is None and not a.allow_unscheduled:
+        print(f"refused: {a.day} is not in schedule.json (book it, or pass --allow-unscheduled)")
+        return 1
+    if a.day in exp013.WAVES and not exp013.is_frozen():
+        print("refused: waves run only after the spec is frozen")
+        return 1
+    if entry and _today_in(entry) != date.fromisoformat(entry["date"]):
+        print(f"WARNING: {a.day} is booked for {entry['date']}, not today. A run on another "
+              "date is a deviation; log it in the spec.")
+    lock = Lock()
+    if not lock.acquire():
+        print("refused: a tick or another run is busy; try again in a few minutes")
+        return 1
+    try:
+        mark_started(a.day, a.platform, "run")
+        if a.platform == "copilot":
+            import collect_serpapi as cs
+
+            cs.run_day(a.day)
+        else:
+            import collect_dataforseo as cd
+
+            cd.run_day(a.day)
+    finally:
+        lock.release()
+    return 0
+
+
+def cmd_ingest(a) -> int:
+    import exports
+
+    day = a.day
+    entry = exp013.load_schedule()["days"].get(day)
+    day_date = a.date or (entry["date"] if entry else None)
+    tz = entry["tz"] if entry else exp013.STUDY_TZ
+    folder = exp013.ui_exports_dir(day)
+    if not folder.exists():
+        print(f"no folder {folder}; copy the day's files from Drive there first")
+        return 1
+    if not day_date:
+        print(f"WARNING: {day} is not booked and no --date given; Copilot chats are not "
+              "filtered by date")
+    prompts = exp013.prompt_texts()
+    platforms = [a.platform] if a.platform else list(exp013.BLOCK_ORDER[day])
+    all_complete = True
+    for platform in platforms:
+        arm = exp013.HAND_ARM[platform]
+        sheet = exp013.sheet_order(day, platform)
+        report = exports.check_folder(platform, day, folder, prompts, sheet,
+                                      day_date=day_date if platform == "copilot" else None,
+                                      tz_name=tz)
+        print(exports.format_report(report))
+        print()
+        out = exp013.answers_dir(arm, day)
+        if out.exists():
+            shutil.rmtree(out)
+        out.mkdir(parents=True)
+        files = report.get("files") or {}
+        n = 0
+        for row in report["rows"]:
+            if not row["found"]:
+                continue
+            exp013.write_json(out / f"{row['item_id']}.json",
+                              answer_record(arm, day, platform, row, files))
+            n += 1
+        exp013.write_json(exp013.raw_dir() / "ingest" / f"{day}_{platform}.json",
+                          {k: v for k, v in report.items() if k != "rows"}
+                          | {"rows": [{k: v for k, v in r.items() if k != "chat"}
+                                      for r in report["rows"]],
+                             "ingested_at": exp013.now_iso(), "answers_written": n})
+        print(f"{arm} {day}: wrote {n} answers to {out}")
+        all_complete &= bool(report["complete"])
+    return 0 if all_complete else 1
+
+
+def answer_record(arm: str, day: str, platform: str, row: dict, files: dict) -> dict:
+    c = row["chat"]
+    rec = {
+        "arm": arm, "day": day, "platform": platform, "item_id": row["item_id"],
+        "row": row["row"], "text": c["response_text"], "sources": c.get("sources") or [],
+        "match": row["match"], "flags": row["flags"], "prompt_found": c["prompt"],
+        "time_raw": c.get("time_raw"), "time": c.get("time"),
+        "duplicates": [{k: d.get(k) for k in ("conversation", "chat_url", "time_raw", "file",
+                                               "inner_path", "sha256") if d.get(k) is not None}
+                       for d in row["duplicates"]],
+        "ingested_at": exp013.now_iso(),
+    }
+    if platform == "copilot":
+        rec.update(conversation=c.get("conversation"), answer_time_raw=c.get("answer_time_raw"),
+                   user_author=c.get("user_author"), answer_author=c.get("answer_author"),
+                   source_file=(files.get("used") or [None])[0], sha256=files.get("sha256"),
+                   csv_line=c.get("line"))
+    else:
+        rec.update(chat_url=c.get("chat_url"), chat_id=c.get("chat_id"), title=c.get("title"),
+                   n_turns=c.get("n_turns"), answer_links=c.get("answer_links") or [],
+                   source_file=c.get("file"), inner_path=c.get("inner_path"),
+                   sha256=c.get("sha256"), file_time=c.get("file_time"))
+    return rec
+
+
+# ---------------------------------------------------------------- kit
+
+SETUP_LOG = """# Experiment 013: setup log
+
+Your Cowork session fills this in during onboarding, from what you tell it.
+
+- Date:
+- Collector (first name):
+- City and time zone:
+- Computer:
+
+## Browser
+
+- Chrome profile `e013` made:
+- Signed in to Microsoft 365 Copilot (copilot.cloud.microsoft):
+- Signed in to Gemini (gemini.google.com):
+
+## Copilot settings, as read
+
+- Customize Copilot:
+- Saved memories:
+- Chat history (use past chats to personalize):
+- One shared experience:
+- Advanced > Web search:
+- Chat / Cowork switch at the top:
+- Mode label shown:
+
+## Gemini settings, as read
+
+- Model label and Thinking:
+- Apps or extensions on:
+- Saved info or instructions:
+- Personal context or memory setting:
+
+## Practice
+
+- Practice prompt(s) used:
+- Copilot chat history export, exact menu path:
+- Copilot export file name:
+- Gemini Export to Docs worked:
+- Drive steps worked (folder made, Doc moved, zip downloaded):
+- Checker run on the practice files:
+
+## Notes
+"""
+
+SCHEDULE_MD = """# Experiment 013: booked days
+
+Write the date and both block start times for each day, with your time zone, and send
+them to Jim. The study computer starts the public routes at these times.
+
+Rules:
+
+- The pilot is one day. Waves 1, 2 and 3 are three more days, with at least one day off
+  between waves, all within 14 days of wave 1.
+- On a wave day the first block starts between 10:00 and 14:00 **Eastern** time.
+- Block order is fixed: {order}.
+- Waves happen only after Jim approves the pilot.
+
+Time zone:
+
+| Day | Date | First block | Start | Second block | Start |
+|---|---|---|---|---|---|
+{rows}
+"""
+
+
+def kit_config(prompts: dict[str, str]) -> dict:
+    def git(*args):
+        try:
+            return subprocess.run(["git", *args], cwd=HERE, capture_output=True, text=True,
+                                  check=True).stdout.strip()
+        except (subprocess.CalledProcessError, OSError):
+            return None
+
+    return {
+        "experiment": exp013.EXP_NAME,
+        "days": list(exp013.DAYS),
+        "platforms": list(exp013.PLATFORMS),
+        "pilot_items": list(exp013.PILOT_ITEMS),
+        "block_order": {d: list(v) for d, v in exp013.BLOCK_ORDER.items()},
+        "prompts": prompts,
+        "prompts_sha256": exp013.PROMPTS_SHA256,
+        "sheet_order": {d: {p: exp013.sheet_order(d, p) for p in exp013.PLATFORMS}
+                        for d in exp013.DAYS},
+        "built_at": exp013.now_iso(),
+        "git_commit": git("rev-parse", "HEAD"),
+        "git_dirty": bool(git("status", "--porcelain", "--", str(exp013.EXP))),
+    }
+
+
+def build_kit(out_root: Path, log=print) -> Path:
+    """A fresh kit in ``out_root/e013-kit`` and ``out_root/e013-kit.zip``. Returns the zip.
+
+    Built from scratch every time: it never holds a collector's filled logs (those live
+    on the collector's computer and come back through Drive)."""
+    import make_sheets
+
+    kit = out_root / "e013-kit"
+    zpath = out_root / "e013-kit.zip"
+    if kit.exists():
+        shutil.rmtree(kit)
+    if zpath.exists():
+        zpath.unlink()
+    prompts_full = make_sheets.check_prompts()
+    for day in exp013.DAYS:
+        make_sheets.write_day(day, kit, prompts_full)
+    (kit / "logs" / "setup_log.md").write_text(SETUP_LOG)
+    order = "; ".join(f"{d} {' then '.join(p.title() for p in v)}"
+                      for d, v in exp013.BLOCK_ORDER.items())
+    rows = "\n".join(f"| {d} |  | {v[0].title()} |  | {v[1].title()} |  |"
+                     for d, v in exp013.BLOCK_ORDER.items())
+    (kit / "logs" / "schedule.md").write_text(SCHEDULE_MD.format(order=order, rows=rows))
+    for day in exp013.DAYS:
+        d = kit / "exports" / day
+        d.mkdir(parents=True, exist_ok=True)
+        (d / ".keep").write_text("")
+    tools = kit / "tools"
+    tools.mkdir(parents=True, exist_ok=True)
+    for name in KIT_TOOLS:
+        shutil.copy2(HERE / name, tools / name)
+    texts = {item: p["text"] for item, p in prompts_full.items()}
+    (tools / "kit_config.json").write_text(json.dumps(kit_config(texts), indent=1,
+                                                      ensure_ascii=False) + "\n")
+    for src, dest in KIT_DOCS.items():
+        if (HERE / src).exists():
+            (kit / dest).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(HERE / src, kit / dest)
+        else:
+            log(f"WARNING: harness/{src} not found; the kit has no {dest}")
+    with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
+        for path in sorted(kit.rglob("*")):
+            if path.is_file():
+                z.write(path, Path("e013-kit") / path.relative_to(kit))
+    return zpath
+
+
+def cmd_kit(a) -> int:
+    out_root = exp013.raw_dir() / "kit"
+    zpath = build_kit(out_root)
+    kit = out_root / "e013-kit"
+    for path in sorted(kit.rglob("*")):
+        if path.is_file():
+            print(f"  {path.relative_to(kit)}")
+    with zipfile.ZipFile(zpath) as z:
+        n = len(z.namelist())
+    print(f"kit: {kit}")
+    print(f"zip: {zpath} ({n} files, {zpath.stat().st_size // 1024} KB)")
+    return 0
+
+
+# ---------------------------------------------------------------- launchd
+
+
+def plist_text(uv: str, e013_py: str, workdir: str, log_path: str, home: str) -> str:
+    """The launchd job that runs ``tick`` every 10 minutes (never installed from here)."""
+    path_env = f"{os.path.dirname(uv)}:/usr/bin:/bin"
+    args = [uv, "run", "python", e013_py, "tick"]
+    arg_xml = "\n".join(f"\t\t<string>{xml_escape(x)}</string>" for x in args)
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+\t<key>Label</key>
+\t<string>{LAUNCHD_LABEL}</string>
+\t<key>ProgramArguments</key>
+\t<array>
+{arg_xml}
+\t</array>
+\t<key>WorkingDirectory</key>
+\t<string>{xml_escape(workdir)}</string>
+\t<key>StartInterval</key>
+\t<integer>{TICK_INTERVAL_S}</integer>
+\t<key>RunAtLoad</key>
+\t<true/>
+\t<key>StandardOutPath</key>
+\t<string>{xml_escape(log_path)}</string>
+\t<key>StandardErrorPath</key>
+\t<string>{xml_escape(log_path)}</string>
+\t<key>EnvironmentVariables</key>
+\t<dict>
+\t\t<key>PATH</key>
+\t\t<string>{xml_escape(path_env)}</string>
+\t\t<key>HOME</key>
+\t\t<string>{xml_escape(home)}</string>
+\t</dict>
+</dict>
+</plist>
+"""
+
+
+EXAMPLE_PLIST = HERE / "launchd" / f"{LAUNCHD_LABEL}.plist.example"
+EXAMPLE_ARGS = {
+    "uv": "/ABSOLUTE/PATH/TO/uv",
+    "e013_py": "/ABSOLUTE/PATH/TO/aeo-experiments/experiments/013-scraper-vs-subscriber/harness/e013.py",
+    "workdir": "/ABSOLUTE/PATH/TO/aeo-experiments",
+    "log_path": "/ABSOLUTE/PATH/TO/aeo-experiments/experiments/013-scraper-vs-subscriber/data/raw/launchd.log",
+    "home": "/Users/YOU",
+}
+
+
+def cmd_launchd_plist(a) -> int:
+    uv = shutil.which("uv")
+    if not uv:
+        print("uv not found on PATH", file=sys.stderr)
+        return 1
+    # Not resolved: Homebrew's /opt/homebrew/bin/uv survives upgrades; its Cellar target does not.
+    print(plist_text(str(Path(uv).absolute()), str(Path(__file__).resolve()),
+                     str(exp013.repo_root()), str(exp013.raw_dir() / "launchd.log"),
+                     str(Path.home())), end="")
+    EXAMPLE_PLIST.parent.mkdir(parents=True, exist_ok=True)
+    EXAMPLE_PLIST.write_text(plist_text(**EXAMPLE_ARGS))
+    return 0
+
+
+def launchd_loaded() -> bool | None:
+    try:
+        r = subprocess.run(["launchctl", "list", LAUNCHD_LABEL], capture_output=True, text=True)
+    except OSError:
+        return None
+    return r.returncode == 0
+
+
+# ---------------------------------------------------------------- status
+
+
+def hand_count(arm: str, day: str) -> int:
+    d = exp013.answers_dir(arm, day)
+    if not d.exists():
+        return 0
+    n = 0
+    for path in d.glob("*.json"):
+        try:
+            if "error_answer" not in (json.loads(path.read_text()).get("flags") or []):
+                n += 1
+        except ValueError:
+            continue
+    return n
+
+
+def cmd_status(a) -> int:
+    import collect_dataforseo as cd
+    import collect_serpapi as cs
+
+    raw = exp013.raw_dir()
+    print(f"exp 013 status, {datetime.now().astimezone():%Y-%m-%d %H:%M %Z}")
+    print(f"raw dir: {raw}")
+    print(f"spec frozen: {'yes' if exp013.is_frozen() else 'no (Frozen commit: not yet)'}")
+    keys = exp013.keys_present()
+    print(f"keys in {exp013.env_file()}: "
+          + ", ".join(f"{k} {'present' if v else 'MISSING'}" for k, v in keys.items()))
+    cfg = exp013.load_config()
+    print(f"serpapi_location: {cfg.get('serpapi_location') or 'NOT SET (e013.py config --serpapi-location ...)'}")
+    print("schedule:")
+    sched = exp013.load_schedule()
+    print_schedule(sched)
+    print("answers (usable / expected):")
+    arms = list(exp013.ARMS)
+    print("  " + f"{'day':6}" + "".join(f"{arm:>11}" for arm in arms))
+    for day in exp013.DAYS:
+        n = len(exp013.items_for(day))
+        got = {"cp_paid": hand_count("cp_paid", day), "gm_paid": hand_count("gm_paid", day),
+               "cp_search": cs.usable_count(day), "gm_free": len(cd.collected(day))}
+        print("  " + f"{day:6}" + "".join(f"{f'{got[arm]}/{n}':>11}" for arm in arms))
+    pend = cd.pending()
+    by_day = {}
+    for t in pend:
+        by_day[str(t.get("wave"))] = by_day.get(str(t.get("wave")), 0) + 1
+    print(f"gm_free pending tasks: {len(pend)}"
+          + (f" ({', '.join(f'{d}: {n}' for d, n in sorted(by_day.items()))})" if by_day else ""))
+    models = {}
+    for t in cd.latest_by_task().values():
+        if t.get("status") in ("collected", "error_answer"):
+            models[t.get("model")] = models.get(t.get("model"), 0) + 1
+    if models:
+        print(f"gm_free models reported: {models}")
+    used = cs.study_searches_used()
+    line = f"SerpApi: study searches {used} / {exp013.SERPAPI_SEARCH_CAP} cap"
+    if a.offline:
+        line += "; account check skipped (--offline)"
+    elif keys.get("SERPAPI_API_KEY"):
+        try:
+            line += f"; account searches left {cs.account_searches_left():,}"
+        except SystemExit as e:
+            line += f"; account check failed ({e})"
+    print(line)
+    print(f"DataForSEO: estimated study spend ${cd.spend():.4f} / ${exp013.COST_CAP_USD:.2f} cap")
+    loaded = launchd_loaded()
+    print(f"launchd job {LAUNCHD_LABEL}: "
+          + {True: "loaded", False: "not loaded", None: "unknown (no launchctl)"}[loaded])
+    log = raw / "tick.log"
+    if log.exists():
+        lines = log.read_text().splitlines()
+        if lines:
+            print(f"last tick action: {lines[-1]}")
+    kit_cfg = raw / "kit" / "e013-kit" / "tools" / "kit_config.json"
+    if kit_cfg.exists():
+        k = json.loads(kit_cfg.read_text())
+        print(f"kit: built {k.get('built_at')} from {str(k.get('git_commit'))[:10]}"
+              f"{' (uncommitted changes)' if k.get('git_dirty') else ''}: {raw / 'kit' / 'e013-kit.zip'}")
+    else:
+        print("kit: not built (e013.py kit)")
+    return 0
+
+
+# ---------------------------------------------------------------- smoke
+
+
+def cmd_smoke(a) -> int:
+    if a.arm == "cp_search":
+        import collect_serpapi as cs
+
+        loc = a.location
+        if loc:
+            loc = cs.find_location(loc)["canonical_name"]
+        rec = cs.smoke(location=loc)
+    else:
+        import collect_dataforseo as cd
+
+        rec = cd.smoke()
+    print(json.dumps(rec, indent=1))
+    return 0
+
+
+# ---------------------------------------------------------------- main
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    s = sub.add_parser("status", help="readiness, schedule, counts, quotas, scheduler")
+    s.add_argument("--offline", action="store_true", help="skip the SerpApi account call")
+    s.set_defaults(fn=cmd_status)
+
+    s = sub.add_parser("config", help="store the SerpApi location (validated)")
+    s.add_argument("--serpapi-location", required=True)
+    s.add_argument("--force", action="store_true", help="change it after study searches (deviation)")
+    s.set_defaults(fn=cmd_config)
+
+    s = sub.add_parser("schedule", help="book a day's two block start times")
+    s.add_argument("--day", required=True, choices=exp013.DAYS)
+    s.add_argument("--date", required=True)
+    s.add_argument("--copilot", required=True, metavar="HH:MM")
+    s.add_argument("--gemini", required=True, metavar="HH:MM")
+    s.add_argument("--tz", default=exp013.STUDY_TZ)
+    s.set_defaults(fn=cmd_schedule)
+
+    s = sub.add_parser("run", help="start one platform's automated arm now")
+    s.add_argument("--day", required=True, choices=exp013.DAYS)
+    s.add_argument("--platform", required=True, choices=exp013.PLATFORMS)
+    s.add_argument("--allow-unscheduled", action="store_true")
+    s.set_defaults(fn=cmd_run)
+
+    s = sub.add_parser("tick", help="for launchd: start due blocks, retry, collect")
+    s.set_defaults(fn=cmd_tick)
+
+    s = sub.add_parser("ingest", help="parse raw/ui_exports/<day>/ into raw/answers/")
+    s.add_argument("--day", required=True, choices=exp013.DAYS)
+    s.add_argument("--platform", choices=exp013.PLATFORMS)
+    s.add_argument("--date", default=None, help="override the booked date (YYYY-MM-DD)")
+    s.set_defaults(fn=cmd_ingest)
+
+    s = sub.add_parser("kit", help="build the collector's kit folder and zip")
+    s.set_defaults(fn=cmd_kit)
+
+    s = sub.add_parser("launchd-plist", help="print the launchd job (does not install it)")
+    s.set_defaults(fn=cmd_launchd_plist)
+
+    s = sub.add_parser("smoke", help="one NON-study prompt through one automated arm")
+    s.add_argument("--arm", required=True, choices=["cp_search", "gm_free"])
+    s.add_argument("--location", default=None, help="SerpApi location (cp_search)")
+    s.set_defaults(fn=cmd_smoke)
+    return ap
+
+
+def main(argv=None) -> int:
+    a = build_parser().parse_args(argv)
+    return a.fn(a) or 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -27,7 +27,7 @@ def test_prompt_file_is_pinned():
 
 def test_orders_are_seeded_permutations():
     for day in exp013.DAYS:
-        n = 10 if day.startswith("pilot") else 40
+        n = 10 if day == "pilot" else 40
         for platform in exp013.PLATFORMS:
             hand = exp013.sheet_order(day, platform)
             assert hand == exp013.sheet_order(day, platform)  # deterministic
@@ -38,8 +38,9 @@ def test_orders_are_seeded_permutations():
 
 
 def test_block_order_alternates():
-    firsts = [exp013.BLOCK_ORDER[d][0] for d in ("w1", "w2", "w3")]
-    assert firsts == ["copilot", "gemini", "copilot"]
+    firsts = [exp013.BLOCK_ORDER[d][0] for d in ("pilot", "w1", "w2", "w3")]
+    assert firsts == ["copilot", "copilot", "gemini", "copilot"]
+    assert exp013.DAYS == ("pilot", "w1", "w2", "w3")
     assert all(sorted(v) == ["copilot", "gemini"] for v in exp013.BLOCK_ORDER.values())
 
 
@@ -57,14 +58,26 @@ def test_page_copies_exact_prompt_text():
     assert page2.index('data-block="gemini"') < page2.index('data-block="copilot"')
 
 
-def test_existing_csv_and_log_are_never_overwritten(tmp_path):
+def test_page_step_text_per_surface():
+    page = ms.page_for("pilot", ms.check_prompts())
+    assert "https://copilot.cloud.microsoft/" in page
+    assert "switch at the top is on <b>Chat</b> (not Cowork)" in page
+    assert "Expected: 4 Hydrogen, Thinking off." in page
+    assert "Share &amp; export &gt; Export to Docs" in page
+    assert 'id="copy-notes"' in page and "localStorage" in page
+
+
+def test_write_day_layout_and_log_never_overwritten(tmp_path):
     prompts = ms.check_prompts()
-    ms.write_day("pilot-a", tmp_path, prompts)
-    csv_path = tmp_path / "pilot-a_copilot.csv"
-    log_path = tmp_path / "pilot-a_log.md"
-    csv_path.write_text(csv_path.read_text() + "collector note\n")
+    notes = ms.write_day("pilot", tmp_path, prompts)
+    assert notes == ["wrote pages/pilot.html", "wrote logs/pilot_log.md"]
+    assert not list(tmp_path.rglob("*.csv"))  # no CSV sheets any more
+    log_path = tmp_path / "logs" / "pilot_log.md"
+    assert "## Block 1: Microsoft 365 Copilot" in log_path.read_text()
     log_path.write_text("filled in\n")
-    notes = ms.write_day("pilot-a", tmp_path, prompts)
-    assert "kept pilot-a_copilot.csv" in notes and "kept pilot-a_log.md" in notes
-    assert csv_path.read_text().endswith("collector note\n")
+    page = tmp_path / "pages" / "pilot.html"
+    page.write_text("stale")
+    notes = ms.write_day("pilot", tmp_path, prompts)
+    assert "kept logs/pilot_log.md" in notes
     assert log_path.read_text() == "filled in\n"
+    assert page.read_text().startswith("<!doctype html>")  # the page holds no state
