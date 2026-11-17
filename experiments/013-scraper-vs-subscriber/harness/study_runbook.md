@@ -46,10 +46,12 @@ freeze the kit does not change.
 
 1. Nothing to start. After each block's booked time, `status` should show its arm
    running or done.
-2. When the collector has uploaded, copy the day's files from Drive
-   (Experiment 013 > `<day>`: the Copilot CSV, the Gemini zip and `<day>_log.md`) into
-   `data/raw/ui_exports/<day>/`, unrenamed. A Claude session on this computer can fetch
-   them with the Google Drive connector, since the folder belongs to this account.
+2. When the collector has uploaded, download the day's Drive folder (right-click
+   Experiment 013 > `<day>` > Download) and put the zip, unopened, in
+   `data/raw/ui_exports/<day>/`. Ingest reads inside it, zips within zips included: the
+   Copilot activity file, the Copilot Markdown files, the Gemini zip and the log. Loose
+   copies of the same files are fine too (a Claude session here can fetch them one by
+   one with the Google Drive connector).
 3. `$E013 ingest --day <day>`. Its report must match the collector's checker result.
 4. An automated arm still missing more than 4 answers after its retries reruns those
    prompts the next day: `$E013 run --day <day> --platform <copilot|gemini> --allow-unscheduled`,

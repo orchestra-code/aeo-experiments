@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 import e013  # noqa: E402
 import exp013  # noqa: E402
-from test_exp013_exports import LONG, csv_bytes, make_docx, rich_answer  # noqa: E402
+from test_exp013_exports import answer, cp_chat, cp_md, csv_bytes, make_docx, rich_answer  # noqa: E402
 
 ET = ZoneInfo("America/New_York")
 
@@ -274,24 +274,30 @@ def test_check_exports_runs_from_the_kit(kit, py, tmp_path):
     shutil.copytree(root, work)
     texts = exp013.prompt_texts()
     sheet = exp013.sheet_order("pilot", "copilot")
-    rows = []
+    rows, day_dir = [], work / "exports" / "pilot"
     for n, item in enumerate(sheet):
-        conv = f"conv-{n}"
-        rows += [[conv, f"2026-11-19T15:{n:02d}:00Z", "user", texts[item]],
-                 [conv, f"2026-11-19T15:{n:02d}:30Z", "Copilot", LONG]]
-    export = work / "exports" / "pilot" / "Copilot chat history.csv"
+        rows += cp_chat(f"Chat {n}", f"11/19 15:{n:02d}", texts[item], answer(item))
+        (day_dir / f"Chat {n} 1.md").write_bytes(cp_md(answer(item)))
+    export = day_dir / "copilot-chat-activity.csv"
     export.write_bytes(csv_bytes(rows))
     ok = _run(py, work, "pilot", "copilot", "--date", "2026-11-19")
     assert ok.returncode == 0, ok.stdout + ok.stderr
     assert "Copilot, pilot: 10 of 10 chats found." in ok.stdout
+    assert "Markdown files: 10 of 10 answers have theirs." in ok.stdout
     shown = _run(py, work, "pilot", "copilot", "--date", "2026-11-19", "--show", "3")
-    assert shown.returncode == 0 and f"({sheet[2]})" in shown.stdout and LONG in shown.stdout
+    assert shown.returncode == 0 and f"({sheet[2]})" in shown.stdout
+    assert answer(sheet[2]) in shown.stdout and "https://www.g2.com/categories/crm" in shown.stdout
     wrong_day = _run(py, work, "pilot", "copilot", "--date", "2026-11-20")
     assert wrong_day.returncode == 1 and "--date YYYY-MM-DD" in wrong_day.stdout
-    export.write_bytes(csv_bytes(rows[2:]))  # row 1's chat is gone
+    export.write_bytes(csv_bytes(rows[4:]))  # row 1's chat is gone
     bad = _run(py, work, "pilot", "copilot", "--date", "2026-11-19")
     assert bad.returncode == 1 and f"Missing: row 1 ({sheet[0]})" in bad.stdout
     assert _run(py, work, "pilot", "copilot", "--date", "2026-11-19", "--show", "1").returncode == 1
+    export.write_bytes(csv_bytes(rows))
+    (day_dir / "Chat 1 1.md").unlink()  # row 2's Markdown file is missing
+    nodoc = _run(py, work, "pilot", "copilot", "--date", "2026-11-19")
+    assert nodoc.returncode == 1 and f"No Markdown file for row 2 ({sheet[1]}, chat" in nodoc.stdout
+    (day_dir / "Chat 1 1.md").write_bytes(cp_md(answer(sheet[1])))
     # Gemini: a Drive zip of all 10 Docs
     gsheet = exp013.sheet_order("pilot", "gemini")
     with zipfile.ZipFile(work / "exports" / "pilot" / "gemini docs-20261119.zip", "w") as z:
@@ -313,19 +319,25 @@ def test_ingest_writes_answers_and_replaces_them(raw, capsys):
     sheet = exp013.sheet_order("pilot", "copilot")
     rows = []
     for n, item in enumerate(sheet[:3]):
-        rows += [[f"c{n}", f"2026-11-19T15:0{n}:00Z", "user", texts[item]],
-                 [f"c{n}", f"2026-11-19T15:0{n}:30Z", "Copilot", LONG]]
+        rows += cp_chat(f"c{n}", f"11/19 15:0{n}", texts[item], answer(item))
     (day_dir / "export.csv").write_bytes(csv_bytes(rows))
+    (day_dir / "c0 1.md").write_bytes(cp_md(answer(sheet[0])))
     a = e013.build_parser().parse_args(["ingest", "--day", "pilot", "--platform", "copilot"])
     assert e013.cmd_ingest(a) == 1  # 3 of 10
     out = raw / "answers" / "cp_paid" / "pilot"
     files = sorted(p.name for p in out.glob("*.json"))
     assert files == sorted(f"{i}.json" for i in sheet[:3])
     rec = json.loads((out / f"{sheet[0]}.json").read_text())
-    assert rec["text"] == LONG and rec["match"] == "exact" and rec["row"] == 1
+    assert rec["text"] == answer(sheet[0]) and rec["match"] == "exact" and rec["row"] == 1
+    assert rec["text_raw"].endswith("\ue200cite\ue202turn1search7\ue201")
+    assert rec["cite_refs"] == ["turn1search7"] and rec["placeholders"] == ["Searching for solutions..."]
     assert rec["conversation"] == "c0" and rec["source_file"] == "export.csv"
+    assert rec["sources"] == [{"title": "Best CRMs", "url": "https://www.g2.com/categories/crm"}]
+    assert rec["source_doc"]["name"] == "c0 1" and len(rec["source_doc"]["sha256"]) == 64
     assert len(rec["sha256"]) == 64
-    (day_dir / "export.csv").write_bytes(csv_bytes(rows[:2]))
+    rec2 = json.loads((out / f"{sheet[1]}.json").read_text())
+    assert rec2["sources"] == [] and rec2["source_doc"] is None and "no_source_file" in rec2["flags"]
+    (day_dir / "export.csv").write_bytes(csv_bytes(rows[:4]))
     e013.cmd_ingest(a)
     assert [p.name for p in out.glob("*.json")] == [f"{sheet[0]}.json"]
     assert "Copilot, pilot: 1 of 10 chats found." in capsys.readouterr().out

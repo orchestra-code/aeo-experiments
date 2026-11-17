@@ -448,10 +448,16 @@ def answer_record(arm: str, day: str, platform: str, row: dict, files: dict) -> 
         "ingested_at": exp013.now_iso(),
     }
     if platform == "copilot":
+        # text: the CSV answer with citation markers removed; text_raw: as exported.
+        # sources: from the Markdown file joined to this chat (source_doc), if any.
         rec.update(conversation=c.get("conversation"), answer_time_raw=c.get("answer_time_raw"),
                    user_author=c.get("user_author"), answer_author=c.get("answer_author"),
                    source_file=(files.get("used") or [None])[0], sha256=files.get("sha256"),
-                   csv_line=c.get("line"))
+                   csv_line=c.get("line"), text_raw=c.get("response_raw"),
+                   cite_refs=c.get("cite_refs") or [], n_cite_refs=c.get("n_cite_refs", 0),
+                   placeholders=c.get("placeholders") or [],
+                   answer_links=c.get("answer_links") or [],
+                   source_doc=row.get("doc"))
     else:
         rec.update(chat_url=c.get("chat_url"), chat_id=c.get("chat_id"), title=c.get("title"),
                    n_turns=c.get("n_turns"), answer_links=c.get("answer_links") or [],
@@ -497,8 +503,11 @@ Your Cowork session fills this in during onboarding, from what you tell it.
 ## Practice
 
 - Practice prompt(s) used:
-- Copilot chat history export, exact menu path:
-- Copilot export file name:
+- Copilot export to Word, where the button is:
+- Word > File > Export > Download as Markdown worked, file name:
+- Copilot activity history download, exact path:
+- Copilot activity file name:
+- Minutes until the practice chat showed up in the activity file:
 - Gemini Export to Docs worked:
 - Drive steps worked (folder made, Doc moved, zip downloaded):
 - Checker run on the practice files:

@@ -48,9 +48,19 @@ None of these used a study prompt.
   Google Doc, and that Doc holds the chat's URL, the prompt, the answer and a numbered
   sources list with URLs. A Drive folder of these Docs downloads as one zip with one
   Word file per chat; the Word file keeps the same parts, with the sources as real
-  links. Copilot's export is one
-  CSV of every chat on the account (`Conversation, Time, Author, Message`), with no
-  date filter, so the Copilot account is used for nothing but this study.
+  links. Copilot's record is the "Copilot Chat activity history" download on the
+  account's privacy page: one CSV of every chat on the account
+  (`CreatedAt, MessageContent, Author, ChatName`), with no date filter, so the Copilot
+  account is used for nothing but this study. Times are UTC with an offset. Per chat it
+  holds the prompt, a placeholder ("Searching for solutions..."), and the answer in
+  Markdown. Citations show only as inline markers, with no links, and there is no chat
+  id, only the chat's automatic name. (The other export link in that box, for
+  Microsoft 365 apps, came back with a header and no rows.) Each Copilot answer can
+  also be exported to a Word file in OneDrive, and Word for the web downloads it as
+  Markdown: the answer with its source links (shortened titles and full URLs), but no
+  prompt and no time. On the one real pair (2026-11-17) the Markdown's text matched
+  the CSV answer exactly once links and markers were set aside, and its 2 source links
+  matched the CSV's 2 citation markers.
 
 ## A. Pilot criteria (fixed before the pilot runs)
 
@@ -63,13 +73,16 @@ confirmatory analysis. Each criterion passes or fails as written.
   redo. Time per chat is recorded. The projected time for one 80-chat wave is 4 hours
   or less; otherwise STOP 1 considers splitting a wave over two sittings on the same
   day.
-- **G1, the exports hold every chat, whole.** The Copilot CSV holds all 10 pilot chats,
-  each with its prompt as the user message and its answer. All 10 Gemini Word files
-  are found and parse into prompt, answer and sources. On 3 chats per platform the
-  collector compares the parsed answer with the page and confirms nothing is missing.
-  The pilot records whether the Copilot export carries source links, and the format of
-  its Time column. If it carries no links, Copilot sources are out of scope and only
-  brands are compared there.
+- **G1, the exports hold every chat, whole.** The Copilot activity CSV holds all 10
+  pilot chats, each with its prompt as the user message and its answer, and each has
+  one Markdown file joined to it by answer text (similarity at least 0.5; the real pair
+  scored 1.0). All 10 Gemini Word files are found and parse into prompt, answer and
+  sources. On 3 chats per platform the collector compares the parsed answer and
+  sources with the page and confirms nothing is missing. The pilot records, per
+  Copilot chat, the number of citation markers in the CSV against the number of source
+  links in its Markdown file, and how long after the block the CSV held every chat. If
+  the Markdown route fails, Copilot sources are out of scope and only brands are
+  compared there.
 - **G2, the automated arms return.** `cp_search`: at least 9 of 10 usable on the first
   attempt and 10 of 10 within 3 attempts. `gm_free`: 10 of 10 within 3 submissions.
   Both start on their own at the booked block times.
@@ -187,8 +200,9 @@ study, one network location, no VPN.
    deviation 7). Nothing is submitted on a date other than the booked one.
 3. The collector works the block's page under `harness/collection_protocol.md`: a new
    chat per prompt, paste the prompt unchanged from the page's copy button, wait for
-   the finished answer, do nothing else with it. Gemini chats are exported to Google
-   Docs one by one. The Copilot export is taken once, after the block.
+   the finished answer, do nothing else with it. Each answer is exported as it
+   finishes: Gemini's to a Google Doc; Copilot's to Word, then downloaded from Word as
+   Markdown. Copilot's activity CSV is downloaded once, after the block.
 4. Same-day check: the collector's session runs the kit's export checker after each
    block. Each hand arm must reach 40 of 40, with each user message equal to its
    prompt. A chat that went wrong is redone the same day in a new chat. Hand chats
@@ -211,8 +225,11 @@ study, one network location, no VPN.
   (009, deviation 1). Answers with zero extracted brands are reported but stay usable.
 - **Audit B: what the labels mean.** "Brand named" = lexicon alias match in the answer
   text for the prompt's category, after removing a labeled sources block and app
-  markup (follow-up chips, as in 004). "Source" = a link the surface shows as a source:
-  the Gemini export's sources list; the Copilot export's links if G1 finds any;
+  markup (follow-up chips, as in 004; Copilot's citation markers in the CSV and
+  citation chips in `cp_search`). The `cp_paid` text is the CSV answer; its Markdown
+  file is not used for brands. "Source" = a link the surface shows as a source:
+  the Gemini export's sources list; the source links in each Copilot answer's Markdown
+  file;
   SerpApi's `references`; DataForSEO's `sources`. These capture related but not
   identical things, so domain results are descriptive.
 - **Audit C: independence.** 40 prompts, 2 per category. Inference is a prompt-level
@@ -264,8 +281,8 @@ is its own family, since each answers its own question; one test each, no correc
 - **Read-alongside:** 004's Gemini result (free app against the API on the same model)
   next to 013's, on one figure. No pooled estimate and no test across studies.
 
-**Descriptive (no verdict):** cited-domain gaps (Gemini; Copilot only if G1 finds
-sources); sources, brands and characters per answer; models and labels shown; each
+**Descriptive (no verdict):** cited-domain gaps (Gemini; Copilot if G1 passes for the
+Markdown files); sources, brands and characters per answer; models and labels shown; each
 automated arm's own across-day overlap; `cp_search` first-attempt usable rate and
 latency.
 
@@ -336,18 +353,24 @@ against the same 2% limit before the model runs.
   Chat and Cowork, an agent mode. Every Copilot chat must be in Chat; a chat run in
   Cowork is redone.
 - **Two computers, two clocks.** The collector's computer and the study computer may
-  sit in different time zones. Booked times are stored with their zone, and the
-  Copilot export's Time column is read in the collector's zone (the pilot confirms
-  its format).
+  sit in different time zones. Booked times are stored with their zone. Copilot's
+  CSV stamps each row in UTC with its offset, and the chat's date is taken in the
+  collector's zone. Its dates are month first; a file whose dates can only be day
+  first is read that way.
 - **Hand copying.** A prompt pasted with a missing or extra character is a different
   prompt. The sheets have a copy button, and ingest requires each user message to equal
   its prompt after whitespace and Markdown-escape normalization. A mismatch caught the
   same day is redone; otherwise it is excluded and logged.
-- **Time skew.** A hand block takes about an hour; its automated arms start when the
-  block starts and finish sooner. Pairs are same-day, not same-minute, as in 009 and
+- **Time skew.** A hand block takes about an hour (Copilot's, with an export per
+  answer, up to an hour and a half); its automated arms start when the block starts
+  and finish sooner. Pairs are same-day, not same-minute, as in 009 and
   011.
 - **Exports.** The Copilot export is all-or-nothing, so the account is dedicated and
-  ingest selects chats by date and prompt. The Gemini export passes through Google Docs;
+  ingest selects chats by date and prompt. It has no chat id and no source links:
+  chats are rebuilt from its rows by chat name and time order, so a prompt asked inside
+  another chat with the same name cannot be told apart (the checker names rows that
+  share a chat name, for the collector to check on screen); and each answer's sources
+  come from its own Markdown file, joined by answer text, never by file name. The Gemini export passes through Google Docs;
   brands are matched on plain text, and G1 checks that nothing is lost.
 - **Location.** The collector's city is the hand arms' location. `cp_search` is set to
   the same city (`e013.py config`). `gm_free` is set to the United States, as in 004
@@ -425,6 +448,11 @@ against the same 2% limit before the model runs.
    frozen v1 (§5).
 6. **Dates.** Pilot Thu Nov 19; STOP 1 and freeze Mon Nov 23; waves Tue Nov 24, Mon
    Nov 30 and Wed Dec 2. The collector books block times within the wave rules.
+7. **Copilot export route** (later the same day, after Jim found the right download).
+   The record of each Copilot chat is the "Copilot Chat activity history" CSV, and
+   each answer is also exported to Word and downloaded as Markdown for its source
+   links (A0, G1). The Markdown files and Gemini's zip share the day's folder; the
+   checker tells them apart by content.
 
 ## Deviations from the frozen spec
 

@@ -3,8 +3,10 @@
 
 STDLIB ONLY: it ships in the collector's kit as ``tools/check_exports.py`` and runs with a
 plain ``python3`` (3.8 or newer), from any folder. It reads ``tools/kit_config.json``
-(next to it) and the files in ``exports/<day>/`` of the kit: the newest ``.csv`` for
-Copilot; every ``.zip``, ``.docx`` and ``.md`` for Gemini.
+(next to it) and the files in ``exports/<day>/`` of the kit, where both apps' files sit
+together: for Copilot the newest ``.csv`` (the Chat activity history) and every Copilot
+``.md`` (one per answer, for its sources); for Gemini every Gemini ``.docx`` and ``.md``,
+loose or in ``.zip`` files.
 
 Usage, from the kit folder:
     python3 tools/check_exports.py <day> copilot [--date YYYY-MM-DD]

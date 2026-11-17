@@ -42,10 +42,14 @@ python3 tools/check_exports.py <day> copilot
 python3 tools/check_exports.py <day> gemini
 ```
 
-`<day>` is `pilot`, `w1`, `w2` or `w3`. It reads `exports/<day>/` and prints a plain
-report: how many chats it found against the day's page, which rows are missing or do
-not match their prompt, duplicates, and answers that look like errors. It exits with
-code 0 when the block is complete. If the collector checks on a later date than the
+`<day>` is `pilot`, `w1`, `w2` or `w3`. It reads `exports/<day>/`, where both apps'
+files sit together: for Copilot, the activity file (`.csv`, the record of every prompt
+and answer) and one Markdown file (`.md`) per answer, which carries that answer's
+sources; for Gemini, the zip of Docs. It prints a plain report: how many chats it found
+against the day's page, which rows are missing or do not match their prompt, which
+Copilot answers have no Markdown file (with the chat's name, so the collector can find
+it), duplicates, and answers that look like errors. It exits with code 0 when the block
+is complete. If the collector checks on a later date than the
 collection day, add `--date YYYY-MM-DD` with the collection date.
 
 Read its report to the collector in your own plain words, by **row number** (the
@@ -73,7 +77,10 @@ collector reports into `logs/setup_log.md`:
 - each Copilot setting as they read it, and that the switch is on Chat;
 - Gemini's model label and Thinking state, apps or extensions on, saved info, any
   personal context setting;
-- the exact menu path to Copilot's chat history export, and the file name it produced;
+- where Copilot's export-to-Word button is, that Word's File > Export > Download as
+  Markdown worked, and the `.md` file's name;
+- the exact path to "Export all Copilot Chat activity history", the `.csv` file's name,
+  and how many minutes passed before the practice chat showed up in it;
 - whether the Gemini practice export reached Docs, and the Drive steps worked (folder
   made, Doc moved, zip downloaded);
 - the practice prompts used.
@@ -86,18 +93,20 @@ from `exports/pilot/` afterwards.
 **Book the days** with the collector and write them into `logs/schedule.md`, with the
 time zone:
 
-- **Pilot:** one day (proposed Thu Nov 19). Two blocks of 10 chats, about 20 to 30
+- **Pilot:** one day (proposed Thu Nov 19). Two blocks of 10 chats, about 30 to 40
   minutes each.
 - **Waves 1, 2 and 3** (proposed Tue Nov 24, Mon Nov 30, Wed Dec 2): three days, no two
   in a row, all within 14 days of wave 1. The first block starts between 10:00 and
   14:00 **Eastern** time; convert if the collector lives elsewhere. Book the second
-  block's start too, about 75 minutes after the first.
+  block's start too: about 100 minutes after the first when Copilot goes first, about
+  75 when Gemini goes first.
 - Block order is fixed: pilot, w1 and w3 start with Copilot; w2 starts with Gemini.
 - Waves happen only after Jim approves the pilot and freezes the study. Until he says
   so, wave bookings are provisional.
 
 **Draft a note for Jim** for the collector to send: setup done; city; the Copilot
-settings and switch; the Gemini label; the Copilot export path; the booked dates and
+settings and switch; the Gemini label; where the Copilot export buttons are and how
+long the activity file took to show the practice chat; the booked dates and
 block start times with the time zone; anything odd.
 
 ## 2. A collection day (pilot or wave)
@@ -119,7 +128,8 @@ block start times with the time zone; anything odd.
    with the row number and item id.
 4. Coach the few things that matter: a new chat every time; the Copy button, never
    retyping; wait for the answer to finish; touch nothing in the answer; Copilot on
-   Chat; Gemini Export to Docs on every row.
+   Chat; on every Copilot row, Word and then Download as Markdown; on every Gemini
+   row, Export to Docs.
 5. When something goes wrong, use the protocol's table, and log it.
 6. Note the end time.
 
@@ -144,8 +154,9 @@ The pilot is the training run. Go slower, and also:
   (`python3 tools/check_exports.py <day> <app> --show <row>`): nothing missing at the
   start or end, lists and tables present, and for
   Gemini the sources list present. Log what you find. This is a pass criterion (G1).
-- Note in the log whether the Copilot export includes any links, and what its Time
-  column looks like.
+- For the 3 Copilot rows, also compare the sources the checker lists with the
+  citations Copilot shows under the answer on screen. Log any that are missing.
+- Note in the log how long after the Copilot block the activity file held every chat.
 - Record block start and end times carefully (criterion G0 needs time per chat).
 
 After the pilot, the collector pauses. Jim reviews it, then freezes the study before
@@ -162,6 +173,7 @@ Thank them.
   or mode label changes.
 - A setting changed by itself, or a usage limit appeared.
 - The checker cannot reach a complete block after redos.
+- Copilot's export to Word, or Word's Download as Markdown, stops working or changes.
 - A block cannot finish on its booked day.
 - The collector needs to move a booked time.
 - Anything else the protocol does not cover.

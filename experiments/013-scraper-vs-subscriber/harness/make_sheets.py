@@ -35,8 +35,9 @@ SURFACE = {
         "url": "https://copilot.cloud.microsoft/",
         "label_note": "Check that the switch at the top is on <b>Chat</b> (not Cowork) and "
                       "write down the mode label Copilot shows.",
-        "after": "Wait for the answer to finish. Then tick done. (The Copilot export happens "
-                 "once, after the block.)",
+        "after": "Wait for the answer to finish. Export the answer to Word; in the Word tab, "
+                 "File &gt; Export &gt; Download as Markdown, then close that tab. Then tick "
+                 "done.",
         "log_label": "Switch on Chat? Mode label shown",
     },
     "gemini": {
@@ -85,7 +86,8 @@ time zone once.
 {blocks}
 ## Exports and checks
 
-- Copilot export downloaded at:            file:
+- Copilot activity file downloaded at:     file:
+- Copilot Markdown files moved (how many):
 - Copilot check result:
 - Gemini Docs zip downloaded at:           file:
 - Gemini check result:

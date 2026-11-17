@@ -14,7 +14,7 @@ your Cowork session, then Jim. Do not work around it.
 | In the kit | What it is |
 |---|---|
 | `pages/<day>.html` | The day's checklist, with a Copy button for every prompt. Open it in any browser window. |
-| `exports/<day>/` | Where you save that day's Copilot file and Gemini zip. |
+| `exports/<day>/` | Where you save that day's files: Copilot's activity file and its Markdown files, and the Gemini zip. |
 | `logs/` | The setup log, the schedule and one log per day. Your Cowork session fills them in. |
 | `guide/` | This protocol and your Cowork session's guide. |
 | `tools/` | The export checker your Cowork session runs. You never need to open it. |
@@ -46,8 +46,19 @@ The days are `pilot` (10 prompts per app), then `w1`, `w2` and `w3` (40 per app)
    - Any personal context or memory setting, if one exists. It must be off.
 5. **Practice once in each app** with a prompt that is not in the study, for example
    `What is the tallest building in Pittsburgh?`:
-   - Copilot: ask it, then find the export of your chat history and download it once.
-     Tell your session the exact menu path.
+   - Copilot: ask it. Then do the Copilot steps once, so you know them (Jim shows you
+     where each button is):
+     1. Under the answer, export it to **Word**. Word opens in a new tab and saves the
+        file in your OneDrive.
+     2. In that Word tab: **File > Export > Download as Markdown**. A `.md` file lands
+        in your Downloads folder. Close the Word tab.
+     3. On the account's privacy page, in the box **Copilot in Microsoft 365 apps**,
+        choose **Export all Copilot Chat activity history** (not the other export link
+        in that box). A `.csv` file lands in Downloads. If your practice chat is not in
+        it yet, wait 15 minutes and download it again, and tell your session how long
+        it took.
+
+     Tell your session where each button was.
    - Gemini: ask it, then under the answer choose Share & export > **Export to Docs**.
      Then do the Drive steps from "After the Gemini block" below once, so you know them.
 
@@ -61,8 +72,8 @@ The days are `pilot` (10 prompts per app), then `w1`, `w2` and `w3` (40 per app)
 
 A day is **two blocks**: all of one app's prompts, then all of the other's. The day's
 page shows the blocks in the right order. Start each block at the time you booked;
-that is when the public routes are asked too. Allow about an hour per block on a wave
-day and 3 hours for the whole day. A break between blocks is fine; both blocks happen
+that is when the public routes are asked too. On a wave day allow about an hour and a
+half for the Copilot block, an hour for the Gemini block, and 3 hours for the whole day. A break between blocks is fine; both blocks happen
 on the same day. If you must change a booked time, tell Jim before it arrives.
 
 **Start of the day**
@@ -85,20 +96,34 @@ on the same day. If you must change a booked time, tell Jim before it arrives.
 5. Touch nothing in the answer: no suggestions, regenerate, thumbs, reply or share. If
    the app asks you a question back, leave it unanswered and write "asked a question"
    in the row's notes.
-6. **Gemini only:** under the answer, Share & export > **Export to Docs**. Wait for the
-   confirmation. You do not need to open the Doc. Do not rename or delete it.
+6. Export the answer:
+   - **Copilot:** under the answer, export it to **Word**. In the Word tab that opens:
+     **File > Export > Download as Markdown**. Close the Word tab and go back to Copilot.
+     Do not rename or delete the Word file or the `.md` file.
+   - **Gemini:** under the answer, Share & export > **Export to Docs**. Wait for the
+     confirmation. You do not need to open the Doc. Do not rename or delete it.
 7. Tick **done**. Next row.
 
 Every 10 rows or so, tell your session the row you are on and anything unusual.
 
 **After the Copilot block**
 
-1. Download the chat history export (the path you found in practice).
-2. Move the downloaded file, unrenamed, into the kit's `exports/<day>/` folder. Do not
-   open it in Excel and save it; that can change the file.
-3. Tell your session "Copilot export saved". It checks that every chat is there. If any
-   is missing or wrong, it tells you which rows to redo, now. After a redo, download a
-   fresh export, put it in the same folder and delete the older one.
+1. Download the activity file: privacy page, box **Copilot in Microsoft 365 apps** >
+   **Export all Copilot Chat activity history**.
+2. Move it, and every `.md` file from this block, from Downloads into the kit's
+   `exports/<day>/` folder, unrenamed. Do not open them in Excel or Word and save them;
+   that can change the files.
+3. Tell your session "Copilot export saved". It checks that every chat is there, each
+   with its Markdown file. If any is missing or wrong, it tells you which rows to fix,
+   now:
+   - a row to **redo**: do it in a new chat, export it to Word and Markdown as usual,
+     then download a fresh activity file into the same folder (the newest is used, so
+     older ones can stay);
+   - a row with **no Markdown file**: open that chat in Copilot (your session gives its
+     name), export the answer to Word again and download it as Markdown, into the same
+     folder;
+   - if your latest chats are not in the activity file yet, wait 15 minutes and
+     download it again.
 
 **After the Gemini block**
 
@@ -118,18 +143,20 @@ Every 10 rows or so, tell your session the row you are on and anything unusual.
 **End of the day**
 
 1. Press **Copy notes** at the bottom of the page and paste the result into your session.
-2. Upload to Drive, into Experiment 013 > `<day>`: the Copilot export file, the Gemini
-   zip, and `logs/<day>_log.md` from the kit.
+2. Upload to Drive, into Experiment 013 > `<day>`: the kit's whole `exports/<day>`
+   folder (drag the folder in) and `logs/<day>_log.md`.
 3. Your session drafts a short note for Jim. Send it.
 
 ## When something goes wrong
 
 | What happened | What to do |
 |---|---|
-| An error message instead of an answer, or the answer stopped halfway | Write "redo: error" in the notes. Copilot: delete that chat (its menu > Delete). Gemini: do not export it. Redo the row in a new chat. |
+| An error message instead of an answer, or the answer stopped halfway | Write "redo: error" in the notes. Do not export it. Copilot: also delete that chat (its menu > Delete). Redo the row in a new chat. |
 | You pasted the wrong prompt, or changed it | Same as above, with "redo: paste". |
 | You clicked a suggestion, replied, or regenerated by accident | Same as above, with "redo: clicked". |
 | Copilot was on Cowork instead of Chat | Same as above, with "redo: cowork". Switch back to Chat first. |
+| No way to export a Copilot answer to Word, or Word has no "Download as Markdown" | Stop and tell your session. Do not use another format. |
+| You forgot the Word and Markdown step on a Copilot row | Open that chat again, export it to Word, download the Markdown. Nothing else to redo. |
 | A usage limit or "try again later" message | Stop. Note the row and the time, and tell your session. Never switch accounts, profiles or browsers to get around it. |
 | The app asks you to sign in again | Sign in again in the same profile, and note it. |
 | The label or mode changed | Stop and tell your session before the next row. |
@@ -141,6 +168,7 @@ Every 10 rows or so, tell your session the row you are on and anything unusual.
 - Never use a share link or "public link" for a chat.
 - Never change a setting during the study.
 - Never use the study accounts or the `e013` profile for anything else.
-- Never delete a chat except a broken one as above, and never delete an exported Doc.
+- Never delete a chat except a broken one as above, and never delete an exported Doc,
+  Word file or Markdown file.
 - Never run a study prompt outside its day's page.
 - Never type a password into Claude.
