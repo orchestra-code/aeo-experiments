@@ -1,15 +1,16 @@
 # When AI's sources change, its shortlist holds: study spec
 
-**Status:** DRAFT, not frozen. Do not collect.
-**Frozen commit:** none yet
-**Frozen date / seed:** none yet / 20261103 (proposed)
+**Status:** FROZEN 2026-12-01. Pilot (`results/pilot_report.md`), 010 judge bridge
+(`results/judge_bridge.md`) and power simulation (`results/power.md`) done before freeze.
+**Frozen commit:** recorded in the next commit
+**Frozen date / seed:** 2026-12-01 / 20261103
 **Experiment slug:** `012-source-churn-vs-shortlist`
-**Start condition:** after experiment 010 Stage 2, experiment 011 and the second part of 009 are finished, and after Jim approves this spec.
+**Start condition:** after experiment 010 Stage 2 and experiment 011 are finished, and after Jim approves this spec.
 
 > Freeze rule: §4 (hypotheses) and §5 (model and decision rules) are fixed before
 > wave 1 is collected. Frozen with the spec: the prompt panels, the collection
 > schedule, the arm registry, the judge pin and the analysis code. The domain map
-> and the lexicon extension are instrument data, built from the pilot and frozen
+> and the lexicon extension are instrument data, built from the pilot and Part A and frozen
 > before any confirmatory metric is computed. Any later change is logged under
 > Deviations.
 
@@ -91,12 +92,15 @@ question here (H6).
 - `b2b_new`: 40 new prompts from 009's generator (`harness/make_prompts.py`), same 20
   categories x 2 intents, new seed, no overlap with the 40 prompts used in exploration.
   Primary.
-- `consumer`: 40 human headphone prompts sampled by seed from 002's panel, for
-  comparability with consumer-based reports. Generalization only. Prompt text stays
-  unpublished.
+- `consumer`: 40 human headphone prompts sampled by seed 20261103 from 002's panel, drawn
+  only from prompts that 012's exploration did not use, for comparability with
+  consumer-based reports. If fewer than 40 are eligible, all eligible prompts are used and
+  the count is reported. Generalization only. Prompt text stays unpublished.
 
-**Part A, observation.** Schedule: 6 runs over 3 days, at about 09:00 and 21:00 Eastern,
-which gives same-day and next-day pairs.
+**Part A, observation.** Schedule: 6 runs at about 09:00 and 21:00 Eastern, which gives
+same-day and next-day pairs: 2026-12-01 21:00, 12-02 09:00 and 21:00, 12-03 09:00 and 21:00,
+12-04 09:00 (`collection_schedule.json`, `run_wave.py`, called hourly by launchd). A run
+submitted more than 60 minutes late is logged as a deviation.
 
 | Platform | Route | Cited list | Retrieved list |
 |---|---|---|---|
@@ -106,6 +110,19 @@ which gives same-day and next-day pairs.
 
 Each route is an API or scraper path. Claude here is not its consumer app. Perplexity is out
 of scope for this study (Jim, 2026-11-03).
+
+**Gemini model rule.** Gemini is analyzed on its Gemini 4 "Hydrogen" model only. The pilot saw
+Hydrogen on 12 of 15 answers and 3.5 Flash-Lite on 3, interleaved within a minute: Google is
+moving Gemini to the 4 line and Hydrogen is the model going forward (Jim, 2026-12-01).
+DataForSEO cannot choose the model, so an answer that reports any other model is resent, up to
+3 resends per prompt and run, and dropped if no attempt reports Hydrogen. Every attempt stays in
+the ledger with its reported model, and Audit F reports the resend and drop rates.
+
+**ChatGPT retrieved lists.** ChatGPT's `search_results` is sometimes empty (seen 2026-09-01; the
+pilot had it on 15 of 15). An answer without it drops out of H1's retrieved-list contrast. A
+prompt with fewer than 4 of 6 runs carrying the list drops out of that contrast. If too few
+prompts remain (threshold fixed in the analysis code at freeze), ChatGPT's H1 is reported as not
+tested.
 
 **Part B, search on vs off.** `b2b_new`, 6 runs per arm on Part A's schedule. Claude's search-on arm is Part A's Claude arm.
 
@@ -117,41 +134,71 @@ of scope for this study (Jim, 2026-11-03).
 Arms are run in the same batch and day. Answers with search off that claim to have
 searched are flagged (Audit A).
 
-**Part C, controlled sources.** Claude API only. 30 `b2b_new` prompts, 4 runs per arm,
+**Part C, controlled sources.** Claude API only. 30 `b2b_new` prompts, 8 runs per arm,
 batched. Citations on, via `document` blocks with `citations: {enabled: true}`, no search
 tool. Effort stays fixed. Each prompt's two document sets come from Part A: pick its two
 Claude runs with the lowest third-party overlap, then fetch up to 10 pages cited or
-retrieved in each.
+retrieved in each (cited first, then retrieved).
+
+- **Set B excludes shared pages.** A page in set A is taken out of set B, and set B is filled
+  back up from its own run, preferring domains not in set A. In the pilot the two runs'
+  sets shared 26% of URLs, which made the swap partial.
+- **Run pair and prompt eligibility.** The two runs are the lowest third-party-overlap pair
+  among the pairs whose sets can both be built within 2 documents of each other (Audit H;
+  harness `--pair-rule feasible`). A prompt with no such pair is not eligible for Part C,
+  and Part C's prompts are drawn by seed from the eligible prompts only. Eligibility depends
+  on which pages exist, never on any outcome. On 010's Claude data (6 runs, 40 prompts) 32
+  of 40 prompts were eligible under this rule (Jim, 2026-12-01). Eligibility is judged on
+  planned set sizes before anything is fetched. A drawn prompt that then fails Audit H's
+  70% fetch coverage drops out of Part C and is not replaced.
+- **Per-document cap: 12,000 tokens.** Pilot pages had a median of 11.9k tokens; at the
+  pilot's 6k cap, 87% were cut. At 12k about half stay whole.
+- **Request.** The user turn is the documents, then the unchanged prompt text. No system
+  prompt and no instruction to use the documents: the model's natural behavior is the
+  object of study.
+- **Batching.** For each document set, run 1 goes in one batch and runs 2 to 8 in a second
+  batch within the hour, so they read run 1's 1-hour cache write.
+- **Target's own pages** stay in `set_a_redacted`, with the name, aliases and domain replaced
+  like any other page.
 
 | Arm | Documents | Purpose |
 |---|---|---|
 | `none` | no documents | prior only |
 | `set_a` | pages from run A | baseline |
 | `set_b` | pages from run B | swapped sources |
-| `set_a_redacted` | set A with one target vendor's name and domain replaced by a neutral label, and the sentences naming it removed | direct effect of being named |
+| `set_a_redacted` | set A with one target vendor's name and domain replaced by a neutral label, and the sentences naming it removed | direct effect of being covered |
+| `set_a_nameonly` | set A with only the target's name, aliases and domain replaced by the neutral label; no sentence removed | robustness form: being named vs being described |
+
+The `none` arm is kept as its own request inside Part C's batches, even though it matches
+Part B's Claude search-off request.
 
 Target vendors: one per prompt, drawn by seed, stratified across prompts into a
-well-known group (in the `none` arm's shortlist in at least 3 of 4 runs) and a lesser-known
-group (named in set A, in the `none` shortlist in at most 1 of 4). The `none` arm therefore
+well-known group (in the `none` arm's shortlist in at least 6 of 8 runs) and a lesser-known
+group (named in set A, in the `none` shortlist in at most 2 of 8). The `none` arm therefore
 runs first, and targets are fixed before any other Part C arm.
 
 Fetched text stays in gitignored `data/raw` and is never released. Fetching starts with
 plain HTTP. Firecrawl is the fallback, capped at 10,000 credits (Jim, 2026-11-03). Production
 draws on the same credits, so the run logs its spend. Part C needs at most 600 pages (30 prompts x
-2 sets x 10 pages).
+2 sets x 10 pages), plus set B backfill. In the pilot, 92% of pages came over plain HTTP and the
+rest took 1 Firecrawl credit each (about 50 credits projected). PDFs are capped by page count.
 
-**Budget, estimates from 010 and 011 to be replaced after the pilot.**
+**Budget, from the pilot's measured per-call costs** (`results/pilot_report.md` §6; Part C at
+30 prompts x 8 runs, from `results/power.md`).
 
-| Item | Calls | Estimate |
-|---|---|---|
-| Part A, DataForSEO | 960 | $2.30 |
-| Part A, Claude | 480 | $35 |
-| Part B, Claude search off (on arm reuses Part A) | 240 | $12 |
-| Part B, OpenAI, both arms | 480 | measure in pilot |
-| Part C, Firecrawl fallback | up to 600 pages | hard cap 10,000 credits |
-| Part C, Claude | 480 | $50 |
-| Judge, including the 010 bridge | about 3,000 | $3 |
-| Proposed hard cap | | $175 |
+| Item | Calls | Per call | Projected |
+|---|---|---|---|
+| Part A, DataForSEO (plus Gemini resends) | 960+ | $0.0024 | $2.50 |
+| Part A, Claude | 480 | $0.066 | $32 |
+| Part B, Claude search off (on arm reuses Part A) | 240 | $0.024 | $6 |
+| Part B, OpenAI search on | 240 | $0.104 | $25 |
+| Part B, OpenAI search off | 240 | $0.028 | $7 |
+| Part C, Claude `none` | 240 | $0.024 | $6 |
+| Part C, Claude document arms (4 arms, 12k cap) | 960 | cache write on run 1 | $74 |
+| Part C, Firecrawl fallback | up to about 700 pages | | about 50 credits, cap 10,000 |
+| Judge, including the 010 bridge | about 3,000 | $0.0007 | $2 |
+| **Total** | | | **about $155** |
+| Hard cap | | | $175 |
 
 ## 2. Data-quality audits (run before the model)
 
@@ -161,13 +208,14 @@ draws on the same credits, so the run logs its spend. Part C needs at most 600 p
   cited lists match in-text links (0.97 Jaccard on ChatGPT and Gemini in exploration).
   Remove non-source links, such as Gemini shopping cards that link to `google.com/search`.
 - **Audit C, independence.** Prompts are clusters. Report repeated domains across prompts.
-- **Audit D, domain map.** Build it from pilot answers, then a person signs off on labels.
+- **Audit D, domain map.** Build it from pilot and Part A answers, then a person signs off on labels.
   Vendor means a company named as a brand in answers in the same category. Precision and
   recall on 100 appearance-weighted domains, held back and blind, must reach 0.90 before
   any metric is computed.
 - **Audit E, judge repeatability.** 10% of answers re-judged, as in 010.
 - **Audit F, model changes.** Reported model per answer. A mid-study change means analyzing
-  each model separately, as in 010.
+  each model separately, as in 010. Gemini: Hydrogen only (§ Data), with resend and drop
+  rates reported per run.
 - **Audit G, redaction.** Target vendor's names and aliases must be absent from all
   `set_a_redacted` documents, checked by rule. A sample of 30 is read by a person for
   leftover clues.
@@ -205,8 +253,10 @@ reported alongside it for outside comparisons.
   band, in both directions.
 - **H5, swapped sources.** Part C: retention between `set_a` runs minus retention between
   `set_a` and `set_b` runs, tested against the ±0.10 band.
-- **H6, being named matters.** Part C: the target vendor's shortlist rate in `set_a` minus
-  `set_a_redacted`. One-sided, greater than 0, on all targets.
+- **H6, being covered matters.** Part C: the target vendor's shortlist rate in `set_a` minus
+  `set_a_redacted`. One-sided, greater than 0, on all targets. The outcome is the target's
+  real name (its lexicon key) in the shortlist `R`. A shortlisted neutral label does not
+  count here (see H6c).
 
 ### Secondary (no multiplicity correction)
 
@@ -214,6 +264,11 @@ reported alongside it for outside comparisons.
   within ±0.10, on each platform.
 - **H3b.** H3 on the OpenAI API.
 - **H6b.** H6 is larger for lesser-known targets than well-known ones.
+- **H6c, named vs described.** In `set_a_redacted` and `set_a_nameonly`, the rate at which the
+  neutral label is shortlisted (the "described" outcome), reported beside the real-name rate,
+  and `set_a` minus `set_a_nameonly` on the real name. Descriptive, with intervals. The pilot
+  showed why: with only the name replaced, the model still shortlisted the described product
+  under its label in 7 of 20 answers, and never restored the real name.
 - **H7, time gap.** Same-day minus next-day source retention, within ±0.05, by platform.
 - **H8, prior share.** The share of `set_a` shortlist appearances also in the same prompt's
   `none` shortlist. Descriptive, with interval.
@@ -226,8 +281,9 @@ reported alongside it for outside comparisons.
 - **H_pos, positive control.** Within-prompt `R` retention minus cross-category retention is
   at least 0.10 with an interval above 0, on each platform. Also for third-party cited sites.
   If it fails, the study stops.
-- **H_pos_C, manipulation check.** Citations in `set_a` point to supplied documents in at
-  least 80% of cases, and `set_a` and `set_b` citation overlap is below 0.30. If it fails,
+- **H_pos_C, manipulation check.** In `set_a`, document citations make up at least 80% of all
+  sources the answer points to (document citations plus URLs written from memory), and the
+  cited-domain overlap between `set_a` and `set_b` answers is below 0.30. If it fails,
   Part C stops.
 - **H_pla, placebo.** The H1 gap on two random prompt halves, drawn within intent, within
   ±0.10, as in 010.
@@ -257,7 +313,7 @@ that would alter a shortlist claim. H6's smallest effect of interest is 0.10 in 
 | Null | Null | Null | Priors dominate at answer time, for these categories |
 | Real | Null | Real | Sources matter, and different pages say similar things |
 | Real | Real | Real | Particular sources matter, and exploration was misleading |
-| Null | Null | Real | Priors dominate overall, but being named still helps a given vendor |
+| Null | Null | Real | Priors dominate overall, but being covered still helps a given vendor |
 
 **Power.** From exploration, on 40 prompts: the 90% half-width is 0.036 to 0.040 at 7 runs and
 0.049 at 3 runs on the H1 contrast, and about 0.03 on a stand-in arm contrast at 3 runs per
@@ -266,6 +322,54 @@ half-width of 0.056 to 0.072 at 7 runs, so 30 prompts at 4 runs is expected to b
 leaves little room. **Before freeze,** run a synthetic power simulation for Part C and for H6
 at target level, with the pipeline returning null on a zero effect and real on an effect above
 the SESOI. Increase prompts or runs if the simulation calls for it.
+
+**Power simulation result (2026-12-01, `results/power.md`).** 300 simulated studies per cell.
+Parts A and B are adequate at 40 prompts x 6 runs (H1 half-width about 0.04, H3 0.01 to 0.03).
+H5 is adequate at every Part C size tried. H6 is the binding test: its spread comes from
+targets, whose shortlist rates sit near 0 or 1, and Part C cannot go much past 30 prompts
+(Audit H), so runs per arm are the lever. At the H6 SESOI, REAL is returned in 63% of studies at
+30 x 4, 74% at 30 x 6, 83% at 30 x 8 and 91% at 30 x 10, when read at the 95% level H6 gets in
+that world; at the strictest Holm level (98%), 51%, 66%, 76% and 85%. H6b is underpowered at
+every size (about 15 targets per class) and stays secondary. **Chosen: 30 prompts x 8 runs**
+(Jim, 2026-12-01): the smallest size meeting zero-effect not REAL in at least 95% and SESOI
+REAL in at least 80% for H5 and H6. If fewer than 30 prompts are eligible, Part C runs on the
+eligible ones and the realized power is reported.
+
+### 5a. Implementation rules, fixed with the analysis code
+
+These settle points the text above leaves open. The analysis code (`pipeline/`) implements
+them, and `pipeline/check_synthetic.sh` verifies them on planted worlds.
+
+1. **Retrieved-list rule** (§ Data) applies to H1 on both platforms. An answer without a
+   retrieved list leaves both sides of the contrast, so the shortlist and the retrieved list
+   are compared on the same pairs. A prompt needs at least 4 of 6 runs with a list; with fewer
+   than 20 prompts left, that platform's H1 is "not tested".
+2. **Holm.** Family alpha 0.05, one-sided, over H1 x 2, H3, H5 and H6. p-values: H1 the share of
+   bootstrap draws at or below 0.10; H3 and H5 the TOST p; H6 the share of draws at or below 0.
+   The test at rank k reads its verdict from the interval at level 1 - 2 x 0.05 / (m - k + 1).
+   A "not tested" member leaves the family and m shrinks.
+3. **H6 and H6b** use the four-way table at 0.10, plus OPPOSITE when the interval lies wholly
+   below 0. The H6 bootstrap resamples prompts, stratified by target class.
+4. **Cross-arm pairs** for H3, H3b and H5 use all run pairs, not only same-run pairs.
+5. **H_pos_C** is judged on point estimates; intervals are reported beside them.
+6. **H_pla** fails only when the half-difference is REAL. With 20-prompt halves the
+   interval (half-width 0.06 to 0.09) is often inconclusive, which is not a failure (as in 010).
+7. **H2** uses cited third-party sites, on pairs where both answers have a third-party site
+   and a shortlist, as the mean of per-prompt differences (the exploration's definition).
+8. **H7** uses cited third-party sites. Same day = equal run dates, next day = one day apart;
+   pairs two days apart are left out.
+9. **H8** compares with the union of the prompt's `none` shortlists. **H9** extracts lexicon v3
+   brands from each supplied document's title and text.
+10. **Audit consequences.** An Audit H failure removes the prompt from all of Part C. An Audit G
+    rule failure removes the prompt from H6 only. A clue left behind in Audit G's human read
+    triggers a robustness refit without the prompt. Audit E (judge agreement at least 0.90) is
+    reported and does not block the analysis. A search-on answer with no search is flagged
+    and kept, except where the retrieved-list rule removes it.
+11. **Consumer panel.** It is one category, so the cross-category H_pos cannot be computed
+    there; the panel reports H1 only, as generalization.
+12. **Sign-off files** the confirmatory run requires under `data/raw/study/`:
+    `domain_map_signed.csv`, `audit_d_signoff.json`, `audit_g_signoff.json` and
+    `judged_rejudge_study.jsonl`. The analysis stops with an error if any is missing.
 
 ## 6. Known traps for this design
 
@@ -302,10 +406,13 @@ the SESOI. Increase prompts or runs if the simulation calls for it.
 
 ## 8. Deliverables and sequence
 
-1. **Backlog clears.** 010 Stage 2, 011, 009 part 2.
+1. **Backlog clears.** 010 Stage 2 and 011.
 2. **Pilot** of 5 prompts on all routes and arms: OpenAI search-off,
-   real costs, fetch success. STOP for Jim's go/no-go, with the budget updated.
+   real costs, fetch success. STOP for Jim's go/no-go, with the budget updated. Done
+   2026-12-01: 5 of 009's prompts (exploration prompts, so the confirmatory panel stays
+   unused), $10.46, report in `results/pilot_report.md`.
 3. **Freeze** after the power simulation and pilot. Two commits, per `docs/workflow.md`.
+   Done 2026-12-01.
 4. **Part A** collection, then build and sign the domain map (Audit D). STOP.
 5. **Part B** alongside Part A, then **Part C** after its document sets are built. STOP before
    Part C spending.
@@ -336,6 +443,35 @@ the SESOI. Increase prompts or runs if the simulation calls for it.
    do not depend on the bridge. If shortlist membership agrees on under 90% of the vendors in the
    sample, comparisons with 010 are reported as not directly comparable.
 
+## Decisions (Jim, 2026-12-01, after the pilot)
+
+1. **Judge pin.** `gpt-6-luna`, reasoning effort `none`, the production value on Vercel, at
+   spyglasses `bb89c11a9`, recorded in `harness/judge_pin.json`. The 010 bridge still runs.
+2. **Per-document cap** 12,000 tokens.
+3. **Set B** excludes pages shared with set A, then backfills. Run pairs are chosen among
+   feasible pairs, and Part C draws its prompts from eligible prompts only (§ Part C).
+4. **Gemini** on Hydrogen only, with resends.
+5. **H6 label rule.** Real name is the primary outcome; the shortlisted label is the
+   secondary "described" outcome (H6c). `set_a_nameonly` stays as the robustness arm.
+6. **Consumer panel** drawn from prompts the exploration did not use.
+7. **ChatGPT H1** drops answers without `search_results`, under the rule in § Data.
+8. **Manipulation check** as defined in H_pos_C.
+9. **`none` arm** kept separate from Part B's search-off arm.
+10. **Lesser-known targets** as first specified; no `set_a` eligibility rule, which would
+    need set A run before targets are fixed.
+11. **Target's own pages** kept in `set_a_redacted`, redacted.
+12. **Request framing** and **staged batching** as in § Part C.
+13. **Dependencies.** trafilatura and pypdf added to `pyproject.toml`.
+14. **Audit G (pilot).** Jim read every redacted pilot document. The one question, whether
+    one target's short name was confused with a longer vendor name that starts with it, was
+    checked: they are separate lexicon entries, the redaction removed only the whole word,
+    and the other vendor's mention counts were unchanged.
+
+15. **Part C size** 30 prompts x 8 runs per arm (power simulation); target classes scale to
+    6 of 8 and 2 of 8.
+16. **Start.** Part A run 1 at 2026-12-01 21:00 ET (go given at 09:45 ET that day), so no run
+    is late by design.
+
 ## Deviations from the frozen spec
 
-None yet. The spec is not frozen.
+None yet.

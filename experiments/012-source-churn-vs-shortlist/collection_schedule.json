@@ -1,0 +1,115 @@
+{
+  "start": "2026-12-01",
+  "first_slot": 1,
+  "start_note": "Fixed at freeze (Jim, 2026-12-01, 09:45 ET): run 1 = 2026-12-01 21:00, run 6 = 2026-12-04 09:00.",
+  "timezone": "America/New_York",
+  "run_times": [
+    "09:00",
+    "21:00"
+  ],
+  "runs": 6,
+  "late_after_minutes": 60,
+  "dataforseo_queue_wait_s": 420,
+  "gemini_resend_rounds": 3,
+  "study_usd_cap": 175.0,
+  "panels": {
+    "b2b_new": {
+      "prompts": "data/raw/prompts_b2b_new.csv",
+      "n": 40,
+      "dfs_intent": "b2b"
+    },
+    "consumer": {
+      "prompts": "data/raw/prompts_consumer.csv",
+      "n": 40,
+      "dfs_intent": "headphones"
+    }
+  },
+  "routes": [
+    {
+      "route": "claude",
+      "panel": "b2b_new",
+      "arms": [
+        "opus55_plain",
+        "opus55_nosearch"
+      ],
+      "parts": "A (opus55_plain) and B (opus55_nosearch), one batch per run",
+      "ledger": "ledger_claude_b2b_new.jsonl",
+      "max_cost_usd": 35,
+      "usd_per_call": {
+        "opus55_plain": 0.0662,
+        "opus55_nosearch": 0.0244
+      }
+    },
+    {
+      "route": "claude",
+      "panel": "consumer",
+      "arms": [
+        "opus55_plain"
+      ],
+      "parts": "A",
+      "ledger": "ledger_claude_consumer.jsonl",
+      "max_cost_usd": 25,
+      "usd_per_call": {
+        "opus55_plain": 0.0662
+      }
+    },
+    {
+      "route": "chatgpt",
+      "panel": "b2b_new",
+      "parts": "A",
+      "ledger": "ledger_chatgpt_b2b_new.jsonl",
+      "max_total_tasks": 280,
+      "usd_per_call": {
+        "dfs_chatgpt": 0.0024
+      }
+    },
+    {
+      "route": "chatgpt",
+      "panel": "consumer",
+      "parts": "A",
+      "ledger": "ledger_chatgpt_consumer.jsonl",
+      "max_total_tasks": 280,
+      "usd_per_call": {
+        "dfs_chatgpt": 0.0024
+      }
+    },
+    {
+      "route": "gemini",
+      "panel": "b2b_new",
+      "parts": "A (Hydrogen only; up to 3 resends per item and run)",
+      "ledger": "ledger_gemini_b2b_new.jsonl",
+      "max_total_tasks": 960,
+      "usd_per_call": {
+        "dfs_gemini": 0.0024
+      },
+      "expected_resend_share": 0.2
+    },
+    {
+      "route": "gemini",
+      "panel": "consumer",
+      "parts": "A (Hydrogen only; up to 3 resends per item and run)",
+      "ledger": "ledger_gemini_consumer.jsonl",
+      "max_total_tasks": 960,
+      "usd_per_call": {
+        "dfs_gemini": 0.0024
+      },
+      "expected_resend_share": 0.2
+    },
+    {
+      "route": "openai",
+      "panel": "b2b_new",
+      "arms": [
+        "openai_search",
+        "openai_nosearch"
+      ],
+      "parts": "B",
+      "ledger": "ledger_openai.jsonl",
+      "max_cost_usd": 45,
+      "usd_per_call": {
+        "openai_search": 0.1037,
+        "openai_nosearch": 0.0281
+      }
+    }
+  ],
+  "cost_source": "per-call costs measured in the pilot (results/pilot_report.md section 1)"
+}
