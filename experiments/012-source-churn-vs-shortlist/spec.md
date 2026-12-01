@@ -2,7 +2,7 @@
 
 **Status:** FROZEN 2026-12-01. Pilot (`results/pilot_report.md`), 010 judge bridge
 (`results/judge_bridge.md`) and power simulation (`results/power.md`) done before freeze.
-**Frozen commit:** recorded in the next commit
+**Frozen commit:** `cae0557f8812d63ba93c6b4eaca921c2f5b353c5`
 **Frozen date / seed:** 2026-12-01 / 20261103
 **Experiment slug:** `012-source-churn-vs-shortlist`
 **Start condition:** after experiment 010 Stage 2 and experiment 011 are finished, and after Jim approves this spec.
