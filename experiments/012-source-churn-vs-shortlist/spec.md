@@ -198,7 +198,7 @@ rest took 1 Firecrawl credit each (about 50 credits projected). PDFs are capped 
 | Part C, Firecrawl fallback | up to about 700 pages | | about 50 credits, cap 10,000 |
 | Judge, including the 010 bridge | about 3,000 | $0.0007 | $2 |
 | **Total** | | | **about $155** |
-| Hard cap | | | $175 |
+| Budget | | | $175, a planning figure, not a stop rule: the study is never paused for spend (Jim, 2026-12-05) |
 
 ## 2. Data-quality audits (run before the model)
 
@@ -485,7 +485,6 @@ them, and `pipeline/check_synthetic.sh` verifies them on planted worlds.
    call was paid twice. Collection restarts with six fresh runs on the frozen pattern:
    2026-12-05 21:00, 12-06 09:00 and 21:00, 12-07 09:00 and 21:00, 12-08 09:00. The first
    attempt's run 1 is kept as "run 0" in `data/raw/run0_20261201/`, is not part of the
-   confirmatory analysis, and may be added back as a robustness check. Its $14.32 counts toward
-   the $175 cap, which leaves about $6 of headroom over the budget table. The driver now
+   confirmatory analysis, and may be added back as a robustness check. The driver now
    (a) stops blocking the next run when a run is still incomplete 2 hours after its time
    (retries continue, and a notification fires once), and (b) logs each late run once.

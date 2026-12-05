@@ -140,7 +140,7 @@ uv run python $H/docsets.py eligibility        # -> $S/docsets/eligibility.json
 ITEMS=$(uv run python $H/docsets.py items)     # 30 eligible b2b_new prompts by seed (PART_C_N)
 # 1. none arm, 8 runs, one batch
 uv run python $H/collect_claude.py submit --ledger $S/ledger_claude_c.jsonl --prompts $B \
-  --out-dir $S/responses_claude_c --arms c_none --waves 1,2,3,4,5,6,7,8 --items $ITEMS --max-cost 100
+  --out-dir $S/responses_claude_c --arms c_none --waves 1,2,3,4,5,6,7,8 --items $ITEMS --max-cost 250
 uv run python $H/collect_claude.py collect --ledger $S/ledger_claude_c.jsonl --prompts $B \
   --out-dir $S/responses_claude_c --wait 60
 # 2. judge (every answer so far; already-judged tasks are skipped)
@@ -155,14 +155,14 @@ uv run python $H/docsets.py overlap
 # 4. document arms: run 1 in one batch (writes each set's 1-hour cache) ...
 uv run python $H/collect_claude.py submit --ledger $S/ledger_claude_c.jsonl --prompts $B \
   --out-dir $S/responses_claude_c --arms c_set_a,c_set_b,c_set_a_redacted,c_set_a_nameonly \
-  --waves 1 --items $ITEMS --max-cost 100
+  --waves 1 --items $ITEMS --max-cost 250
 uv run python $H/collect_claude.py collect --ledger $S/ledger_claude_c.jsonl --prompts $B \
   --out-dir $S/responses_claude_c --wait 60
 #    ... then runs 2-8 in one batch, submitted at once so they read the cache within the hour
 #    (the collector refuses runs 2+ of a set until its run 1 is collected)
 uv run python $H/collect_claude.py submit --ledger $S/ledger_claude_c.jsonl --prompts $B \
   --out-dir $S/responses_claude_c --arms c_set_a,c_set_b,c_set_a_redacted,c_set_a_nameonly \
-  --waves 2,3,4,5,6,7,8 --items $ITEMS --max-cost 100
+  --waves 2,3,4,5,6,7,8 --items $ITEMS --max-cost 250
 uv run python $H/collect_claude.py collect --ledger $S/ledger_claude_c.jsonl --prompts $B \
   --out-dir $S/responses_claude_c --wait 60
 # 5. judge the document arms, then spend

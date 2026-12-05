@@ -34,7 +34,7 @@
       ],
       "parts": "A (opus55_plain) and B (opus55_nosearch), one batch per run",
       "ledger": "ledger_claude_b2b_new.jsonl",
-      "max_cost_usd": 35,
+      "max_cost_usd": 65,
       "usd_per_call": {
         "opus55_plain": 0.0662,
         "opus55_nosearch": 0.0244
@@ -48,7 +48,7 @@
       ],
       "parts": "A",
       "ledger": "ledger_claude_consumer.jsonl",
-      "max_cost_usd": 25,
+      "max_cost_usd": 50,
       "usd_per_call": {
         "opus55_plain": 0.0662
       }
@@ -104,7 +104,7 @@
       ],
       "parts": "B",
       "ledger": "ledger_openai.jsonl",
-      "max_cost_usd": 45,
+      "max_cost_usd": 95,
       "usd_per_call": {
         "openai_search": 0.1037,
         "openai_nosearch": 0.0281
@@ -112,5 +112,6 @@
     }
   ],
   "cost_source": "per-call costs measured in the pilot (results/pilot_report.md section 1)",
-  "stuck_after_minutes": 120
+  "stuck_after_minutes": 120,
+  "route_caps_note": "Per-route max_cost_usd / max_total_tasks are runaway guards (about 3x the projection), not a budget; the study budget never pauses collection (Jim, 2026-12-05)."
 }

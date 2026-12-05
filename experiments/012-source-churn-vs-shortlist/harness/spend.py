@@ -147,6 +147,10 @@ def guard(estimate: float, what: str = "", cap: float = c.USD_CAP) -> None:
     print(f"{c.PHASE} spend guard: ${now:.2f} so far + ${estimate:.2f} for {what} "
           f"= ${now + estimate:.2f} (cap ${cap:.2f})")
     if now + estimate > cap:
+        if c.PHASE == "study":
+            # Budget, not a study construct (Jim, 2026-12-05): never pause the study for it.
+            print(f"NOTE: the study budget of ${cap:.2f} is exceeded; continuing")
+            return
         raise SystemExit(f"refusing: the {c.PHASE} cap of ${cap:.2f} would be crossed")
 
 
