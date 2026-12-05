@@ -122,6 +122,11 @@ def by_route() -> dict[str, dict]:
     for r in c.read_jsonl(JUDGED):
         add("judge", judge_cost(r.get("model") or "gpt-6-luna", r.get("usage")),
             calls=int(bool(r.get("ok"))))
+    # Run 0 (deviation 2): the stalled first attempt, archived but still spent.
+    if c.PHASE == "study":
+        for f in sorted((c.RAW / "run0_20261201").glob("ledger_*.jsonl")):
+            usd = sum(float(r.get("cost_usd") or r.get("cost") or 0) for r in c.read_jsonl(f))
+            add("run0_archive", usd, calls=0)
     gen = c.RAW / "generator" / "b2b_new_run.json"
     if gen.exists() and c.PHASE == "pilot":
         add("anthropic:b2b_new_generator", float(json.loads(gen.read_text())["cost_usd"]),

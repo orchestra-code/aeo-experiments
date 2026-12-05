@@ -1,7 +1,7 @@
 {
-  "start": "2026-12-01",
+  "start": "2026-12-05",
   "first_slot": 1,
-  "start_note": "Fixed at freeze (Jim, 2026-12-01, 09:45 ET): run 1 = 2026-12-01 21:00, run 6 = 2026-12-04 09:00.",
+  "start_note": "Restart (deviation 2, Jim 2026-12-05): run 1 = 2026-12-05 21:00, run 6 = 2026-12-08 09:00. The first attempt (run 1 on 2026-12-01 21:00, then stalled) is kept in data/raw/run0_20261201/ as run 0.",
   "timezone": "America/New_York",
   "run_times": [
     "09:00",
@@ -111,5 +111,6 @@
       }
     }
   ],
-  "cost_source": "per-call costs measured in the pilot (results/pilot_report.md section 1)"
+  "cost_source": "per-call costs measured in the pilot (results/pilot_report.md section 1)",
+  "stuck_after_minutes": 120
 }

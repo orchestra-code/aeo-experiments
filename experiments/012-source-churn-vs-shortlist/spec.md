@@ -474,4 +474,18 @@ them, and `pipeline/check_synthetic.sh` verifies them on planted worlds.
 
 ## Deviations from the frozen spec
 
-None yet.
+1. **One consumer prompt is not sent through DataForSEO** (Jim, 2026-12-05). DataForSEO's
+   `keyword` field takes at most 2,000 characters; one consumer prompt is 2,341 and was
+   rejected on every attempt (`40501 Invalid Field: 'keyword'`). It is dropped on the ChatGPT
+   and Gemini routes only and stays on Claude. Prompts are never truncated. The harness now
+   also encodes `%` as `%25` and `+` as `%2B`, which DataForSEO would otherwise decode (no
+   other prompt in either panel contains them, so nothing sent so far was altered).
+2. **Part A restarted** (Jim, 2026-12-05). The driver waited for that rejected prompt, so run 1
+   (2026-12-01 21:00, on time) was never marked complete and runs 2 to 6 were never sent. No
+   call was paid twice. Collection restarts with six fresh runs on the frozen pattern:
+   2026-12-05 21:00, 12-06 09:00 and 21:00, 12-07 09:00 and 21:00, 12-08 09:00. The first
+   attempt's run 1 is kept as "run 0" in `data/raw/run0_20261201/`, is not part of the
+   confirmatory analysis, and may be added back as a robustness check. Its $14.32 counts toward
+   the $175 cap, which leaves about $6 of headroom over the budget table. The driver now
+   (a) stops blocking the next run when a run is still incomplete 2 hours after its time
+   (retries continue, and a notification fires once), and (b) logs each late run once.

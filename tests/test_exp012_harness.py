@@ -324,3 +324,16 @@ def test_target_class_bounds_scale_with_runs():
     docsets = importlib.import_module("docsets")
     assert docsets.target_class_bounds(8) == (6, 2)
     assert docsets.target_class_bounds(4) == (3, 1)
+
+
+def test_dfs_keyword_encoding_and_length_rule():
+    """DataForSEO keyword: % -> %25 first, + -> %2B; over 2000 chars is excluded."""
+    import importlib
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]
+                           / "experiments/012-source-churn-vs-shortlist/harness"))
+    c = importlib.import_module("common12")
+    assert c.dfs_keyword("50% off + more") == "50%25 off %2B more"
+    assert c.DFS_MAX_KEYWORD_CHARS == 2000

@@ -336,10 +336,43 @@ def panel_rows(panel: str) -> list[dict]:
             for r in read_csv(path)]
 
 
+#: DataForSEO ``keyword`` field rules (docs.dataforseo.com, AI-optimization LLM
+#: scraper): at most 2000 characters; ``%##`` is URL-decoded and ``+`` becomes a
+#: space, so a literal ``%`` is sent as ``%25`` and ``+`` as ``%2B``.
+DFS_MAX_KEYWORD_CHARS = 2000
+
+
+def dfs_keyword(text: str) -> str:
+    """Encode a prompt for DataForSEO's ``keyword`` field (``%`` first, then ``+``)."""
+    return text.replace("%", "%25").replace("+", "%2B")
+
+
+def dfs_rows(panel: str) -> tuple[list[dict], list[str]]:
+    """(rows to send through DataForSEO, item ids excluded as too long).
+
+    Length is checked on the encoded keyword. An excluded prompt is not sent on
+    the ChatGPT and Gemini routes at all (deviation 1, Jim 2026-12-05); it stays
+    on the Claude and OpenAI routes. Prompts are never truncated.
+    """
+    keep, dropped = [], []
+    for r in panel_rows(panel):
+        kw = dfs_keyword(r["text"])
+        if len(kw) > DFS_MAX_KEYWORD_CHARS:
+            dropped.append(r["item_id"])
+            continue
+        keep.append(r | {"text": kw})
+    return keep, dropped
+
+
+def dfs_items(panel: str) -> list[str]:
+    """Item ids the DataForSEO routes send for this panel."""
+    return [r["item_id"] for r in dfs_rows(panel)[0]]
+
+
 def dfs_prompts_csv(panel: str, out_dir: Path | None = None) -> Path:
-    """Write (or refresh) the panel's DataForSEO/collector CSV under the data tree."""
+    """Write (or refresh) the panel's DataForSEO CSV: encoded keywords, over-long prompts out."""
     out = Path(out_dir or STUDY) / f"prompts_{panel}_dfs.csv"
-    rows = panel_rows(panel)
+    rows, _ = dfs_rows(panel)
     write_csv(out, rows, ["item_id", "intent", "text", "category", "prompt_intent"])
     return out
 

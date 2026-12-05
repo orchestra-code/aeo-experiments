@@ -135,13 +135,16 @@ def latest(path: Path) -> dict[str, dict]:
     return c.latest_records(path) if path.exists() else {}
 
 
-def panel_items(s: dict, panel: str) -> list[str]:
+def panel_items(s: dict, panel: str, route: str | None = None) -> list[str]:
+    """Items a route sends: DataForSEO routes skip prompts over its keyword limit."""
+    if route in ("chatgpt", "gemini"):
+        return c.dfs_items(panel)
     return [r["item_id"] for r in c.read_csv(EXP / s["panels"][panel]["prompts"])]
 
 
 def route_state(s: dict, r: dict, run: int) -> tuple[int, int, int]:
     """(expected, submitted-or-collected, collected) answers of one route and run."""
-    items = panel_items(s, r["panel"])
+    items = panel_items(s, r["panel"], r["route"])
     path = STUDY / r["ledger"]
     if r["route"] == "gemini":
         att = collect_gemini.attempts(collect_gemini.Ledger(path))
@@ -286,7 +289,9 @@ def print_plan(s: dict, times: dict[int, datetime], now: datetime) -> None:
 def late_check(s: dict, run: int, sched: datetime, now: datetime, dry: bool) -> bool:
     minutes = (now - sched).total_seconds() / 60
     late = minutes > s["late_after_minutes"]
-    if late:
+    logged = LATE_LOG.exists() and any(
+        json.loads(x).get("run") == run for x in LATE_LOG.read_text().splitlines() if x.strip())
+    if late and not logged:
         log(f"run {run} is LATE: scheduled {sched:%Y-%m-%d %H:%M %Z}, submitting "
             f"{minutes:.0f} min after")
         if not dry:
@@ -340,7 +345,25 @@ def main() -> None:
             notify("Parts A and B: all 6 runs collected.")
         return
 
-    nxt = next((k for k in times if not submitted(status[k])), None)
+    # A run that has gone out but is still incomplete STUCK_AFTER after its time
+    # (e.g. a call the API rejects every time) stops blocking the next run; its
+    # retries continue above, and the stall is logged and notified once.
+    stuck_after = timedelta(minutes=s.get("stuck_after_minutes", 120))
+    for k in times:
+        st = status[k]
+        if (not submitted(st) and any(sent for _, sent, _ in st.values())
+                and now >= times[k] + stuck_after):
+            marker = STUDY / f"stuck_run{k}_notified"
+            if not dry and not marker.exists():
+                marker.write_text(now.isoformat())
+                msg = (f"run {k} incomplete {stuck_after} after its time: " + "; ".join(
+                    f"{rk} {sent}/{exp}" for rk, (exp, sent, _) in st.items() if sent < exp))
+                log(msg)
+                notify(msg)
+    nxt = next((k for k in times
+                if not submitted(status[k])
+                and not (any(sent for _, sent, _ in status[k].values())
+                         and now >= times[k] + stuck_after)), None)
     if nxt is None:
         log("every run submitted; waiting for stragglers")
         return
