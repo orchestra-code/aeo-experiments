@@ -1,10 +1,10 @@
 # Public collection names the same brands a paying Copilot or Gemini user sees: study spec
 
-**Status:** DRAFT, not frozen. STOP 0 decisions recorded 2026-11-17 (§10). Pilot run
-2026-11-19 (§A, pilot results); STOP 1 decisions recorded 2026-12-06 (§10). No wave
-prompt has been run on any arm.
-**Frozen commit:** not yet
-**Frozen date / bootstrap seed:** not yet
+**Status:** FROZEN 2026-12-06. Pilot run 2026-11-19 and its automated arms 2026-12-06
+(§A, pilot results); STOP 0 and STOP 1 decisions in §10. No wave prompt has been run
+on any arm. The analysis pipeline follows before any confirmatory metric (§8, step 8).
+**Frozen commit:** recorded in the next commit
+**Frozen date / bootstrap seed:** 2026-12-06 / 20261206
 **Sheet order seed:** 20261117 (fixed at this draft, before any 013 data)
 **Experiment slug:** `013-scraper-vs-subscriber`
 
