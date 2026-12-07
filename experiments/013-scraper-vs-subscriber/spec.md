@@ -3,7 +3,7 @@
 **Status:** FROZEN 2026-12-06. Pilot run 2026-11-19 and its automated arms 2026-12-06
 (§A, pilot results); STOP 0 and STOP 1 decisions in §10. No wave prompt has been run
 on any arm. The analysis pipeline follows before any confirmatory metric (§8, step 8).
-**Frozen commit:** recorded in the next commit
+**Frozen commit:** `76affccb518eabfe469922f25f169738f7acb878`
 **Frozen date / bootstrap seed:** 2026-12-06 / 20261206
 **Sheet order seed:** 20261117 (fixed at this draft, before any 013 data)
 **Experiment slug:** `013-scraper-vs-subscriber`
