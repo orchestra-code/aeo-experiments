@@ -7,10 +7,12 @@ library. ``tests/test_exp013_exports.py`` checks the imports.
 
 What it reads (spec, A0 "Exports"):
 
-- **Gemini**: one Google Doc per chat (Share & export > Export to Docs), downloaded from
-  Drive as a folder zip of ``.docx`` files, as loose ``.docx`` files, or as Markdown
-  (``.md``, e.g. through the Drive API). Each Doc holds a title, the chat's URL, then
-  ``User prompt: ...``, ``Response: ...``, the answer, and an optional ``Sources`` list.
+- **Gemini**: one Google Doc per chat, exported with the export button at the top right
+  of the chat window (the whole chat; "Export to Docs" under an answer leaves the prompt
+  out, pilot 2026-11-19), downloaded from Drive as a folder zip of ``.docx`` files, as
+  loose ``.docx`` files, or as Markdown (``.md``, e.g. through the Drive API). Each Doc
+  holds a title, the chat's URL, then per turn ``User prompt: ...``, ``Response: ...``,
+  the answer, and an optional ``Sources`` list.
 - **Copilot**, two parts (seen on real files, 2026-11-17):
 
   1. The "Copilot Chat activity history" CSV from the account's privacy page: every
@@ -31,7 +33,9 @@ What it checks (spec, wave procedure 4 and Audit A): each row of the day's page 
 exactly one chat whose user message equals its prompt (exactly, or after whitespace,
 quote-mark and Markdown-escape normalization); no error answers; for Copilot, a
 Markdown file for every answer; duplicates, short answers, questions back and
-multi-prompt chats are reported. :func:`format_report` writes the result in plain
+multi-prompt chats are reported. When an app asked a question back and the collector
+replied (ideally with :data:`FOLLOWUP_TEXT`), the reply is a follow-up of the same chat,
+not a new chat, and the final answer is the one scored (``asked_back``). :func:`format_report` writes the result in plain
 English for the collector, by row number on their page.
 
 Copilot and Gemini files may share a day's folder: a ``.md`` or ``.docx`` that holds a
@@ -136,6 +140,23 @@ ERROR_ANSWER_MAX_CHARS = 300
 SHORT_ANSWER_CHARS = 300
 #: A first reply that ends in "?" and is shorter than this is a question back (009, dev. 1).
 CLARIFYING_MAX_CHARS = 600
+
+
+#: What the collector pastes when an app asks a question back (the day page's "Copy
+#: follow-up" button). Kept equal to ``exp013.FOLLOWUP_TEXT`` (a test checks); the kit
+#: also carries it in ``kit_config.json``.
+FOLLOWUP_TEXT = "No preference. Please give me your recommendations."
+#: A Copilot user message that is not a study prompt, in the chat of a study prompt sent
+#: at most this long before, is a follow-up of that prompt (an answer to a question back).
+#: Long enough to span Copilot's usage-limit wait (pilot: limit at 12:57, lifted 16:00);
+#: the account is used for nothing else, so a later message in the same chat is a reply.
+FOLLOWUP_WINDOW = timedelta(hours=12)
+
+
+def is_followup_text(text: str, followup_text=None) -> bool:
+    """True when ``text`` is the fixed follow-up, after :func:`normalize_prompt`."""
+    fixed = normalize_prompt(followup_text or FOLLOWUP_TEXT)
+    return normalize_prompt(text) == fixed
 
 
 def is_error_answer(text: str) -> bool:
@@ -947,7 +968,19 @@ def _day_first(raws) -> bool:
     return first > 0 and second == 0
 
 
-def parse_copilot_csv(data, prompts: dict, tz_name=None) -> dict:
+def _within(start, later, window) -> bool:
+    """True when ``later`` is at most ``window`` after ``start`` (and not before it).
+    Unknown times (unreadable in the file) count as within: the rows are then taken in
+    file order."""
+    if start is None or later is None:
+        return True
+    if (start.tzinfo is None) != (later.tzinfo is None):
+        return True
+    delta = later - start
+    return timedelta(0) <= delta <= window
+
+
+def parse_copilot_csv(data, prompts: dict, tz_name=None, followup_text=None) -> dict:
     """The "Copilot Chat activity history" CSV, as study chats.
 
     ``prompts``: item_id -> exact prompt text. Rules:
@@ -960,10 +993,18 @@ def parse_copilot_csv(data, prompts: dict, tz_name=None) -> dict:
       ChatName belong to it until the next user row with that ChatName. So a second
       prompt asked inside a chat cannot be told from a new chat with the same name;
       :func:`check_day` notes rows that share a name.
-    - The answer is the longest reply that is not empty, not by a tool (``api_tool``)
-      and not a placeholder ("Searching for solutions..."). More than one such reply is
-      flagged ``several_reply_rows``. Its citation markers are removed
-      (:func:`clean_copilot_text`); ``response_raw`` keeps the text as exported.
+    - Question back: a user row that is NOT a study prompt, whose ChatName has an open
+      study chat started at most :data:`FOLLOWUP_WINDOW` earlier, is a follow-up of that
+      chat (the collector's reply to a question), not a new chat. The chat is flagged
+      ``asked_back`` and keeps its follow-ups in ``followups``; a follow-up that is not
+      the fixed text (``followup_text``, default :data:`FOLLOWUP_TEXT`) adds
+      ``followup_not_fixed_text``.
+    - A reply "counts" when it is not empty, not by a tool (``api_tool``) and not a
+      placeholder ("Searching for solutions..."). The answer of a chat with no follow-up
+      is the longest such reply; of a chat with follow-ups, the last such reply after the
+      last follow-up (else, as before, the longest of the chat). More than one such reply
+      after the last user message is flagged ``several_reply_rows``. Citation markers are
+      removed (:func:`clean_copilot_text`); ``response_raw`` keeps the text as exported.
     - A chat whose prompt is not a study prompt (a practice chat) is ignored but counted.
 
     Returns ``{chats, n_rows, n_turns, n_conversations, ignored, near_misses, warnings,
@@ -1010,17 +1051,25 @@ def parse_copilot_csv(data, prompts: dict, tz_name=None) -> dict:
     turns, open_turn, orphans = [], {}, 0
     for r in rows:
         if r["author"] in user_authors or r["author"].lower() == "user":
-            turn = {"user": r, "replies": []}
+            prev = open_turn.get(r["chat"])
+            if (prev is not None and prev["item"][0] is not None
+                    and index.match(r["message"])[0] is None
+                    and _within(prev["user"]["time"], r["time"], FOLLOWUP_WINDOW)):
+                prev["followups"].append(r)
+                prev["segments"].append([])
+                continue
+            turn = {"user": r, "item": index.match(r["message"]), "followups": [],
+                    "segments": [[]]}
             turns.append(turn)
             open_turn[r["chat"]] = turn
         elif r["chat"] in open_turn:
-            open_turn[r["chat"]]["replies"].append(r)
+            open_turn[r["chat"]]["segments"][-1].append(r)
         else:
             orphans += 1
     chats, ignored, near = [], 0, []
     for turn in turns:
         first = turn["user"]
-        item, match = index.match(first["message"])
+        item, match = turn["item"]
         if item is None:
             ignored += 1
             miss = index.near_miss(first["message"])
@@ -1029,21 +1078,37 @@ def parse_copilot_csv(data, prompts: dict, tz_name=None) -> dict:
                              "time_raw": first["time_raw"],
                              "date": _iso_date(local_date(first["time"], tz_name))})
             continue
-        replies = [r for r in turn["replies"]
-                   if r["message"].strip() and "tool" not in r["author"].lower()]
+        segments = [[r for r in seg if r["message"].strip() and "tool" not in r["author"].lower()]
+                    for seg in turn["segments"]]
+        replies = [r for seg in segments for r in seg]
         real = [r for r in replies if not _is_interim(r["message"])]
-        answer = max(real, key=lambda r: len(r["message"].strip())) if real else None
-        flags = ["several_reply_rows"] if len(real) > 1 else []
+        last_real = [r for r in segments[-1] if not _is_interim(r["message"])]
+        flags = []
+        if turn["followups"]:
+            flags.append("asked_back")
+            if any(not is_followup_text(f["message"], followup_text) for f in turn["followups"]):
+                flags.append("followup_not_fixed_text")
+            answer = last_real[-1] if last_real else (
+                max(real, key=lambda r: len(r["message"].strip())) if real else None)
+        else:
+            answer = max(real, key=lambda r: len(r["message"].strip())) if real else None
+        if len(last_real) > 1:
+            flags.append("several_reply_rows")
         raw = answer["message"].strip() if answer else ""
         clean, refs, n_other = clean_copilot_text(raw)
         if n_other:
             flags.append("other_markers")
+        first_real = [r for r in segments[0] if not _is_interim(r["message"])]
         chats.append({
             "item_id": item, "match": match, "prompt": first["message"],
             "response_text": clean, "response_raw": raw,
             "cite_refs": refs, "n_cite_refs": len(refs), "sources": [],
             "answer_links": extract_links(clean),
             "placeholders": [r["message"].strip() for r in replies if _is_interim(r["message"])],
+            "followups": [f["message"].strip() for f in turn["followups"]],
+            # The question the app asked ("" when it was a card with no text).
+            "first_reply": ((clean_copilot_text(first_real[-1]["message"])[0] if first_real else "")
+                            if turn["followups"] else None),
             "conversation": first["chat"], "time_raw": first["time_raw"],
             "time": first["time"].isoformat() if first["time"] else None,
             "answer_time_raw": answer["time_raw"] if answer else None,
@@ -1076,7 +1141,13 @@ def newest_copilot_csv(folder):
 # ---------------------------------------------------------------- one day's check
 
 
-def _gemini_chats(records: list, prompts: dict) -> dict:
+def _gemini_chats(records: list, prompts: dict, followup_text=None) -> dict:
+    """Study chats from Gemini Docs. The first prompt names the item. Turns after it whose
+    prompt is not a study prompt are follow-ups (the collector's replies to a question
+    back): the chat is flagged ``asked_back`` (and ``followup_not_fixed_text`` when a
+    reply is not the fixed text), and its answer and sources are those of the last
+    follow-up's response. A later turn that IS a study prompt was asked inside this chat
+    (``multi_turn``, ``also_sent_here``); turns from there on are not this item's."""
     index = PromptIndex(prompts)
     chats, ignored, near, unreadable, not_gemini = [], 0, [], [], 0
     for order, rec in enumerate(records):
@@ -1099,20 +1170,34 @@ def _gemini_chats(records: list, prompts: dict) -> dict:
             if miss:
                 near.append({"item_id": miss, "file": rec.get("inner_path") or rec.get("file")})
             continue
-        later = [index.match(t["prompt"])[0] for t in turns[1:]]
-        flags = ["multi_turn"] if len(turns) > 1 else []
+        later_items = [index.match(t["prompt"])[0] for t in turns[1:]]
+        followups = []
+        for t, other in zip(turns[1:], later_items):
+            if other is not None:
+                break
+            followups.append(t)
+        flags = []
+        if followups:
+            flags.append("asked_back")
+            if any(not is_followup_text(t["prompt"], followup_text) for t in followups):
+                flags.append("followup_not_fixed_text")
+        if any(later_items):
+            flags.append("multi_turn")
+        scored = followups[-1] if followups else first
         when = rec.get("file_time")
         chats.append({
             "item_id": item, "match": match, "prompt": first["prompt"],
-            "response_text": first["response_text"], "sources": first["sources"],
-            "answer_links": first.get("answer_links", []),
+            "response_text": scored["response_text"], "sources": scored["sources"],
+            "answer_links": scored.get("answer_links", []),
+            "followups": [t["prompt"] for t in followups],
+            "first_reply": first["response_text"] if followups else None,
             "chat_url": doc.get("chat_url"), "chat_id": doc.get("chat_id"),
             "title": doc.get("title"), "n_turns": len(turns),
             "file": rec.get("file"), "inner_path": rec.get("inner_path"),
             "sha256": rec.get("sha256"), "kind": rec.get("kind"), "file_time": when,
             "time_raw": None, "time": None, "date": None,
             "_sort": datetime.fromisoformat(when).timestamp() if when else None,
-            "order": order, "flags": flags, "also_sent_here": [x for x in later if x],
+            "order": order, "flags": flags, "also_sent_here": [x for x in later_items if x],
         })
     return {"chats": chats, "ignored": ignored, "near_misses": near, "warnings": [],
             "unreadable": unreadable, "not_gemini": not_gemini}
@@ -1159,19 +1244,27 @@ def _assign_docs(chats: list, docs: list) -> dict:
 
 
 def check_day(platform: str, day: str, records, sheet: list, prompts: dict,
-              day_date=None, tz_name=None, docs=None) -> dict:
+              day_date=None, tz_name=None, docs=None, followup_text=None) -> dict:
     """Check one block's export against the day's page.
 
     ``records``: for ``copilot`` the result of :func:`parse_copilot_csv` (or None when
     there is no file); for ``gemini`` the list from :func:`load_gemini_exports`.
     ``sheet``: the block's item ids in page order (row 1 first). ``day_date``: the
-    collection date (``date`` or ``YYYY-MM-DD``); Copilot chats from other dates are
+    collection date (``date`` or ``YYYY-MM-DD``, or a list of them when the day's rows
+    ran over to another date); Copilot chats from other dates are
     left out when every study chat's time can be read. ``docs`` (Copilot): the list from
     :func:`load_copilot_docs`; each kept chat takes its sources from the Markdown file
     joined to it, and a usable answer without one is flagged ``no_source_file``.
     """
-    if isinstance(day_date, date):
-        day_date = day_date.isoformat()
+    # One date, or several when a day's Copilot rows ran over to another date (the
+    # daily limit). Stored as "YYYY-MM-DD" or "YYYY-MM-DD, YYYY-MM-DD".
+    if isinstance(day_date, (list, tuple, set)):
+        dates = sorted(d.isoformat() if isinstance(d, date) else str(d) for d in day_date)
+    elif day_date:
+        dates = [day_date.isoformat() if isinstance(day_date, date) else str(day_date)]
+    else:
+        dates = []
+    day_date = ", ".join(dates) or None
     warnings, other_days = [], {}
     if platform == "copilot":
         parsed = records or {"chats": [], "ignored": 0, "near_misses": [], "warnings": []}
@@ -1185,16 +1278,16 @@ def check_day(platform: str, day: str, records, sheet: list, prompts: dict,
             else:
                 keep = []
                 for c in chats:
-                    if c["date"] == day_date:
+                    if c["date"] in dates:
                         keep.append(c)
                     else:
                         other_days[c["date"]] = other_days.get(c["date"], 0) + 1
                 chats = keep
         near = [n for n in parsed.get("near_misses", [])
-                if not day_date or n.get("date") in (None, day_date)]
+                if not dates or n.get("date") in [None, *dates]]
         ignored = parsed.get("ignored", 0)
     elif platform == "gemini":
-        g = _gemini_chats(records or [], prompts)
+        g = _gemini_chats(records or [], prompts, followup_text)
         chats, ignored, near, unreadable = g["chats"], g["ignored"], g["near_misses"], g["unreadable"]
     else:
         raise ValueError(f"platform must be copilot or gemini, not {platform!r}")
@@ -1217,7 +1310,11 @@ def check_day(platform: str, day: str, records, sheet: list, prompts: dict,
             kept_ids.add(id(kept))
             text = kept["response_text"]
             flags = list(kept["flags"])
-            if is_error_answer(text):
+            if "asked_back" in flags and (not text.strip() or is_clarifying(text)):
+                # Still a question (or an empty question card) after the follow-up: the
+                # protocol stops there, with no redo.
+                flags.append("still_asking")
+            elif is_error_answer(text):
                 flags.append("error_answer")
             elif is_clarifying(text):
                 flags.append("clarifying")  # short by nature; not also flagged "short"
@@ -1235,7 +1332,7 @@ def check_day(platform: str, day: str, records, sheet: list, prompts: dict,
                     row["doc"] = {"file": d["file"], "inner_path": d["inner_path"],
                                   "name": d["name"], "kind": d["kind"], "sha256": d["sha256"],
                                   "score": score, "n_sources": len(d["doc"]["sources"])}
-                elif "error_answer" not in flags:
+                elif "error_answer" not in flags and "still_asking" not in flags:
                     flags.append("no_source_file")
             row.update(match=kept["match"], flags=flags, chat=chat,
                        duplicates=[_public(o) for o in others])
@@ -1290,7 +1387,7 @@ def _public(chat: dict) -> dict:
 
 
 def check_folder(platform: str, day: str, folder, prompts: dict, sheet: list,
-                 day_date=None, tz_name=None) -> dict:
+                 day_date=None, tz_name=None, followup_text=None) -> dict:
     """Read ``folder`` (one day's exports, files picked by extension and content) and
     check it. Copilot: the newest ``.csv`` plus every Copilot ``.md`` / ``.docx``.
     Gemini: every Gemini ``.docx`` / ``.md``. Either may sit in zips."""
@@ -1306,14 +1403,16 @@ def check_folder(platform: str, day: str, folder, prompts: dict, sheet: list,
             files["used"] = [inner or name]
             files["sha256"] = hashlib.sha256(data).hexdigest()
             try:
-                parsed = parse_copilot_csv(data, prompts, tz_name)
+                parsed = parse_copilot_csv(data, prompts, tz_name, followup_text)
             except ValueError as e:
-                report = check_day(platform, day, None, sheet, prompts, day_date, tz_name, docs)
+                report = check_day(platform, day, None, sheet, prompts, day_date, tz_name, docs,
+                                   followup_text)
                 report["files"] = files
                 report["file_error"] = str(e)
                 report["complete"] = False
                 return report
-        report = check_day(platform, day, parsed, sheet, prompts, day_date, tz_name, docs)
+        report = check_day(platform, day, parsed, sheet, prompts, day_date, tz_name, docs,
+                           followup_text)
         if parsed:
             report["n_rows"] = parsed["n_rows"]
     else:
@@ -1321,8 +1420,13 @@ def check_folder(platform: str, day: str, folder, prompts: dict, sheet: list,
         gemini = [r for r in records if r["doc"] is None or _is_gemini_doc(r["doc"])]
         files["found"] = len(gemini)
         files["used"] = sorted({r["file"] for r in gemini})
-        report = check_day(platform, day, gemini, sheet, prompts, day_date, tz_name)
+        report = check_day(platform, day, gemini, sheet, prompts, day_date, tz_name,
+                           followup_text=followup_text)
         report["not_gemini"] = len(records) - len(gemini)
+        # A Doc from "Export to Docs" under the answer holds no "User prompt:" turn.
+        report["no_prompt_docs"] = sum(
+            1 for r in records if r["kind"] == "docx" and r["doc"] is not None
+            and not r["doc"].get("turns"))
     report["files"] = files
     report["folder"] = str(folder)
     if files["found"] == 0:
@@ -1336,7 +1440,8 @@ _APP = {"copilot": "Copilot", "gemini": "Gemini"}
 _REDO = {
     "copilot": ("Redo {it} in a new chat (export the answer to Word and download it as "
                 "Markdown, as usual), then download a new Copilot activity file."),
-    "gemini": "Redo {it} in a new chat and export it to Docs, then download the Docs folder again.",
+    "gemini": ("Redo {it} in a new chat and export it with the export button at the top "
+               "right of the chat window, then download the Docs folder again."),
 }
 
 
@@ -1359,7 +1464,8 @@ def _copilot_doc_lines(report: dict, folder: str) -> list:
     share a chat name."""
     docs = report.get("docs") or {}
     rows = report["rows"]
-    usable = [r for r in rows if r["found"] and "error_answer" not in r["flags"]]
+    usable = [r for r in rows if r["found"] and "error_answer" not in r["flags"]
+              and "still_asking" not in r["flags"]]
     lacking = [r for r in rows if "no_source_file" in r["flags"]]
     out = []
     if usable:
@@ -1389,6 +1495,17 @@ def _copilot_doc_lines(report: dict, folder: str) -> list:
     return out
 
 
+def _no_prompt_lines(report: dict) -> list:
+    """Gemini Word files with no prompt in them (exported from under the answer)."""
+    k = report.get("no_prompt_docs") or 0
+    if not k:
+        return []
+    return [f"{k} Word {'file has' if k == 1 else 'files have'} no prompt in "
+            f"{'it' if k == 1 else 'them'}. That happens with \u201cExport to Docs\u201d under "
+            "the answer. Export each chat again with the export button at the top right of "
+            "the chat window, which keeps the whole chat."]
+
+
 def format_report(report: dict) -> str:
     """The check in plain English for the collector, by row number on their page."""
     app, day = _APP[report["platform"]], report["day"]
@@ -1404,13 +1521,15 @@ def format_report(report: dict) -> str:
     if files and files.get("found", 0) == 0:
         what = "activity file (.csv)" if report["platform"] == "copilot" else "Docs (.zip, .docx or .md)"
         lines.append(f"{app}, {day}: no {app} {what} found in {folder}.")
+        lines += _no_prompt_lines(report)
         lines.append("Save the export there, unchanged, and run the check again.")
         return "\n".join(lines)
     lines.append(f"{app}, {day}: {report['n_found']} of {report['n_expected']} chats found.")
     if report["platform"] == "copilot" and files.get("used"):
         extra = f" (newest of {files['found']})" if files.get("found", 0) > 1 else ""
         lines.append(f"Checked: {files['used'][0]}{extra}"
-                     + (f", chats from {report['day_date']}." if report.get("day_date") else "."))
+                     + (f", chats from {report['day_date'].replace(', ', ' and ')}."
+                        if report.get("day_date") else "."))
     rows = report["rows"]
     if report["platform"] == "copilot":
         lines += _copilot_doc_lines(report, folder)
@@ -1435,6 +1554,11 @@ def format_report(report: dict) -> str:
         lines.append(f"Error answer: {_rows(errors)} {_v(errors, 'shows', 'show')} an error "
                      "message or nothing instead of an answer." + extra + " "
                      + redo.format(it="it" if len(errors) == 1 else "each"))
+        if report["platform"] == "copilot":
+            lines.append("  But if Copilot asked you a question there (with buttons to pick "
+                         "from) and is waiting, do not redo it: paste the follow-up text from "
+                         "the page in that chat, export the final answer, and download a new "
+                         "activity file.")
     short = [r for r in rows if "short" in r["flags"]]
     if short:
         lines.append(f"Short answer: {_rows(short)} {_v(short, 'is', 'are')} under "
@@ -1447,16 +1571,36 @@ def format_report(report: dict) -> str:
                      "broken one; then tell your session.")
     multi = [r for r in rows if "multi_turn" in r["flags"]]
     if multi:
-        lines.append(f"More than one prompt in the chat of {_rows(multi)}. Only its first "
-                     "prompt and first answer count.")
+        lines.append(f"Another study prompt was sent inside the chat of {_rows(multi)}. Only "
+                     "this row's own prompt and answer count.")
+    asked = [r for r in rows if "asked_back" in r["flags"] and "still_asking" not in r["flags"]]
+    if asked:
+        lines.append(f"Asked back and answered: {_rows(asked)}. The app asked a question, you "
+                     "replied, and its final answer is used. This is not an error. Nothing "
+                     "to do.")
+    still = [r for r in rows if "still_asking" in r["flags"]]
+    if still:
+        lines.append(f"Still asking: {_rows(still)} asked a question again after your "
+                     "follow-up. If you pasted the follow-up text twice, that is fine: leave "
+                     "it, and note \u201casked a question\u201d on the page. If only once, paste "
+                     "it once more in that chat and export the final answer.")
+    loose = [r for r in rows if "followup_not_fixed_text" in r["flags"]]
+    if loose:
+        lines.append(f"Different follow-up: on {_rows(loose)} your reply to the question was "
+                     "not the follow-up text from the page. Nothing to redo. Next time, use "
+                     "the Copy follow-up button on the page.")
     clar = [r for r in rows if "clarifying" in r["flags"]]
     if clar:
-        lines.append(f"Question back: {_rows(clar)} asked you a question instead of answering. "
-                     "That is fine: leave it unanswered and note it on the page.")
+        lines.append(f"Question back: {_rows(clar)} asked you a question instead of "
+                     "answering, and no follow-up was sent. Open that chat, paste the "
+                     "follow-up text from the page, wait for the answer, and export it again. "
+                     "If it is a real answer that just ends with a question, it is fine.")
     several = [r for r in rows if "several_reply_rows" in r["flags"]]
     if several:
-        lines.append(f"Note for Jim: Copilot's file has more than one reply for {_rows(several)}; "
-                     "the longest is used.")
+        lines.append(f"Note for Jim: Copilot's file has more than one reply after the last "
+                     f"message for {_rows(several)}; the "
+                     f"{'last' if all('asked_back' in r['flags'] for r in several) else 'longest'} "
+                     "is used.")
     marked = [r for r in rows if "other_markers" in r["flags"]]
     if marked:
         lines.append(f"Note for Jim: the answer of {_rows(marked)} holds Copilot markup other "
@@ -1480,6 +1624,8 @@ def format_report(report: dict) -> str:
     if report.get("ignored"):
         lines.append(f"Ignored: {_chats(report['ignored'])} that {_v([0] * report['ignored'], 'is not a study prompt', 'are not study prompts')} "
                      "(for example practice chats).")
+    if report["n_found"] < report["n_expected"]:
+        lines += _no_prompt_lines(report)
     if report.get("unreadable"):
         k = len(report["unreadable"])
         lines.append(f"Could not read {k} {'file' if k == 1 else 'files'}: "
@@ -1516,6 +1662,9 @@ def format_row(report: dict, row: int) -> str:
     else:
         out.append(f"Chat: {c.get('chat_url') or '(no chat link found)'}")
         out.append(f"File: {c.get('inner_path') or c.get('file')}")
+    if c.get("followups"):
+        out.append(f"Follow-ups sent ({len(c['followups'])}): "
+                   + " | ".join(c["followups"]))
     if r["flags"]:
         out.append(f"Flags: {', '.join(r['flags'])}")
     if r["duplicates"]:

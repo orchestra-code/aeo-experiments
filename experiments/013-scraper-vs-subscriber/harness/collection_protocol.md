@@ -13,15 +13,23 @@ your Cowork session, then Jim. Do not work around it.
 
 | In the kit | What it is |
 |---|---|
-| `pages/<day>.html` | The day's checklist, with a Copy button for every prompt. Open it in any browser window. |
+| `pages/<day>.html` | The day's checklist, with a Copy button for every prompt and a Copy follow-up button. Open it in any browser window. |
 | `exports/<day>/` | Where you save that day's files: Copilot's activity file and its Markdown files, and the Gemini zip. |
 | `logs/` | The setup log, the schedule and one log per day. Your Cowork session fills them in. |
 | `guide/` | This protocol and your Cowork session's guide. |
 | `tools/` | The export checker your Cowork session runs. You never need to open it. |
 
-The days are `pilot` (10 prompts per app), then `w1`, `w2` and `w3` (40 per app).
+**The days.** The study has 3 waves, and each wave is 5 collection days, so there are
+15 days in all. Each day has a name: `w1d1` is wave 1, day 1, and `w3d5` is wave 3,
+day 5. Each day has its own page. A day is 8 prompts in Copilot and the **same 8
+prompts, in the same order**, in Gemini. It takes about an hour. Day 1 of each wave
+has the same 8 prompts as day 1 of the other waves (in a new order), and so on.
 
-## Once, before the pilot (about 45 minutes)
+Copilot allows only a few chats a day, which is why a wave is spread over 5 days.
+
+## Once, at the start (done before the pilot)
+
+You did these steps before the pilot. Your session tells you if any needs doing again.
 
 1. **Browser.** Make a Chrome profile named `e013`. Use it only for this study, on the
    same computer, from the same city and network every day. No VPN. No extensions.
@@ -59,8 +67,9 @@ The days are `pilot` (10 prompts per app), then `w1`, `w2` and `w3` (40 per app)
         it took.
 
      Tell your session where each button was.
-   - Gemini: ask it, then under the answer choose Share & export > **Export to Docs**.
-     Then do the Drive steps from "After the Gemini block" below once, so you know them.
+   - Gemini: ask it, then use the **export button at the top right of the chat
+     window** and export the whole chat to Google Docs. Then do the Drive steps from
+     "After the Gemini block" below once, so you know them.
 
    The practice chats do no harm; the study ignores prompts that are not on its pages.
 6. **Book your days** with your session (it knows the rules), and send Jim the dates and
@@ -68,17 +77,31 @@ The days are `pilot` (10 prompts per app), then `w1`, `w2` and `w3` (40 per app)
 7. From now until the study ends, use these accounts and this browser profile for
    nothing else, change no settings, and delete nothing except a broken chat (below).
 
+## Booking days
+
+You book every day ahead, with your session. The rules:
+
+- At most one collection day per date.
+- The first block starts between 9:00 and 15:00 (3 pm) in your own time zone. The
+  second block starts about 45 minutes later.
+- The same day number comes 5 to 14 days apart from one wave to the next. For example:
+  w1d1 on a Monday, w2d1 the next Monday, w3d1 the Monday after that.
+- All 15 days fall within 6 weeks.
+
+If you cannot do a booked day, tell Jim as soon as you know. The day moves to another
+date, and the rules above still apply.
+
 ## Each collection day
 
-A day is **two blocks**: all of one app's prompts, then all of the other's. The day's
-page shows the blocks in the right order. Start each block at the time you booked;
-that is when the public routes are asked too. On a wave day allow about an hour and a
-half for the Copilot block, an hour for the Gemini block, and 3 hours for the whole day. A break between blocks is fine; both blocks happen
-on the same day. If you must change a booked time, tell Jim before it arrives.
+A day is **two blocks**: the 8 prompts in one app, then the same 8 in the other. The
+day's page shows which app comes first. Start each block at the time you booked; that
+is when the public routes are asked too. Allow about an hour for the whole day. A
+short break between blocks is fine; both blocks happen on the same day. If you must
+change a booked time, tell Jim before it arrives.
 
 **Start of the day**
 
-1. Open your Cowork session and tell it which day it is.
+1. Open your Cowork session and tell it which day it is (for example `w1d1`).
 2. Open `pages/<day>.html` from the kit (double-click it).
 3. In the `e013` profile, glance at the settings above. Tell your session anything that
    changed by itself.
@@ -93,18 +116,49 @@ on the same day. If you must change a booked time, tell Jim before it arrives.
 3. Press **Copy prompt** on the page. Click in the chat box, paste, change nothing, and
    send.
 4. Wait until the answer has **completely finished** (the stop button is gone).
-5. Touch nothing in the answer: no suggestions, regenerate, thumbs, reply or share. If
-   the app asks you a question back, leave it unanswered and write "asked a question"
-   in the row's notes.
-6. Export the answer:
-   - **Copilot:** under the answer, export it to **Word**. In the Word tab that opens:
-     **File > Export > Download as Markdown**. Close the Word tab and go back to Copilot.
-     Do not rename or delete the Word file or the `.md` file.
-   - **Gemini:** under the answer, Share & export > **Export to Docs**. Wait for the
-     confirmation. You do not need to open the Doc. Do not rename or delete it.
-7. Tick **done**. Next row.
+5. If the app **asks you a question** instead of answering (see "When the app asks a
+   question" below), follow that section, then come back here.
+6. Touch nothing else in the answer: no suggestions, regenerate, thumbs or share.
+7. Export the **final** answer:
+   - **Copilot:** under the final answer, export it to **Word**. In the Word tab that
+     opens: **File > Export > Download as Markdown**. Close the Word tab and go back to
+     Copilot. Do not rename or delete the Word file or the `.md` file.
+   - **Gemini:** use the **export button at the top right of the chat window**. It
+     exports the whole chat to a Google Doc, with your prompt and the answer. Do
+     **not** use "Export to Docs" under the answer: that copy leaves out the prompt,
+     and the checker cannot find it. Wait for the confirmation. You do not need to open
+     the Doc. Do not rename or delete it. If Gemini warns "Parts of your response may
+     only be available in Gemini", keep the Doc, write the warning in the row's notes,
+     and go on. No redo.
+8. Tick **done**. Next row.
 
-Every 10 rows or so, tell your session the row you are on and anything unusual.
+Every few rows, tell your session the row you are on and anything unusual.
+
+**When the app asks a question**
+
+Sometimes an app asks you something ("Which system do you use today?") instead of
+answering. Copilot may show it as a small form with buttons. Then:
+
+1. Press **Copy follow-up** on the page. It copies this text:
+   `No preference. Please give me your recommendations.`
+   Paste it into the chat box of the same chat and send. Do not write your own reply.
+2. If it asks again, paste the follow-up text once more.
+3. If it still asks, stop that row. Write "asked a question" in the row's notes and go
+   on to the next row. Do not redo it.
+4. Do not click the app's option buttons, unless there is no way to type. If you have
+   to click, pick the option closest to "no preference" or "skip" (if there is none,
+   the first one), and write down which one you picked.
+5. When the answer comes, export the **final** answer as in step 7 above (Copilot:
+   Word under the final answer, then Markdown; Gemini: the export button at the top
+   right).
+
+**If Copilot says you reached the daily limit**
+
+Copilot allows only a few chats a day. If it says you reached the daily limit, write
+down the row and the time it says you can continue. Wait until then and finish the
+day's rows the same day. Only if that is impossible, tell Jim: the rows left over are
+done the next day, and noted. Never switch accounts, browsers or profiles to get
+around a limit.
 
 **After the Copilot block**
 
@@ -116,35 +170,37 @@ Every 10 rows or so, tell your session the row you are on and anything unusual.
 3. Tell your session "Copilot export saved". It checks that every chat is there, each
    with its Markdown file. If any is missing or wrong, it tells you which rows to fix,
    now:
+   - if your latest chats are not in the activity file yet, wait 15 minutes and
+     download it again (in the pilot it took about 30 minutes);
    - a row to **redo**: do it in a new chat, export it to Word and Markdown as usual,
      then download a fresh activity file into the same folder (the newest is used, so
      older ones can stay);
    - a row with **no Markdown file**: open that chat in Copilot (your session gives its
-     name), export the answer to Word again and download it as Markdown, into the same
-     folder;
-   - if your latest chats are not in the activity file yet, wait 15 minutes and
-     download it again.
+     name), export the final answer to Word again and download it as Markdown, into
+     the same folder.
 
 **After the Gemini block**
 
 1. In Google Drive (<https://drive.google.com>), open the shared folder
-   **Experiment 013**, then the day's folder (for example `w1`). Make a new folder in
-   it named **gemini docs**.
+   **Experiment 013**, then the wave's folder (`w1`, `w2` or `w3`). Make a folder in it
+   named after the day (for example `w1d1`), and in that a folder named
+   **gemini docs**.
 2. Go to **My Drive**. Today's exported chats are Google Docs named after each chat.
    Select every one exported in this block and **Move** them into
-   Experiment 013 > `<day>` > gemini docs.
+   Experiment 013 > `<wave>` > `<day>` > gemini docs.
 3. Right-click **gemini docs** > **Download**. Drive makes a zip; wait for it to land
    in your Downloads folder.
 4. Move that zip into the kit's `exports/<day>/` folder, without opening or renaming it.
 5. Tell your session "Gemini export saved". It checks every chat. After a redo, export
-   the new chat to Docs, move it into the same folder, download the folder again, and
-   replace the older zip with the new one.
+   the new chat with the top-right button, move it into the same folder, download the
+   folder again, and replace the older zip with the new one.
 
 **End of the day**
 
 1. Press **Copy notes** at the bottom of the page and paste the result into your session.
-2. Upload to Drive, into Experiment 013 > `<day>`: the kit's whole `exports/<day>`
-   folder (drag the folder in) and `logs/<day>_log.md`.
+2. Upload to Drive, into Experiment 013 > `<wave>` > `<day>` (for example
+   Experiment 013 > w1 > w1d1): the kit's whole `exports/<day>` folder (drag the folder
+   in) and `logs/<day>_log.md`.
 3. Your session drafts a short note for Jim. Send it.
 
 ## When something goes wrong
@@ -153,15 +209,21 @@ Every 10 rows or so, tell your session the row you are on and anything unusual.
 |---|---|
 | An error message instead of an answer, or the answer stopped halfway | Write "redo: error" in the notes. Do not export it. Copilot: also delete that chat (its menu > Delete). Redo the row in a new chat. |
 | You pasted the wrong prompt, or changed it | Same as above, with "redo: paste". |
-| You clicked a suggestion, replied, or regenerated by accident | Same as above, with "redo: clicked". |
+| You clicked a suggestion or regenerated by accident | Same as above, with "redo: clicked". |
 | Copilot was on Cowork instead of Chat | Same as above, with "redo: cowork". Switch back to Chat first. |
+| The app asked you a question | Not an error. Follow "When the app asks a question" above. |
+| You replied to a question in your own words | Not a redo. Export the final answer as usual, and note what you wrote. Next time, use Copy follow-up. |
+| Copilot's Word export hangs or fails on a question with no answer | Answer with the follow-up text first, then export the final answer. |
 | No way to export a Copilot answer to Word, or Word has no "Download as Markdown" | Stop and tell your session. Do not use another format. |
-| You forgot the Word and Markdown step on a Copilot row | Open that chat again, export it to Word, download the Markdown. Nothing else to redo. |
-| A usage limit or "try again later" message | Stop. Note the row and the time, and tell your session. Never switch accounts, profiles or browsers to get around it. |
+| You forgot the Word and Markdown step on a Copilot row | Open that chat again, export the final answer to Word, download the Markdown. Nothing else to redo. |
+| You used "Export to Docs" under a Gemini answer | Open that chat again and export it with the button at the top right. Leave the first Doc where it is. |
+| Gemini warns "Parts of your response may only be available in Gemini" | Keep the Doc. Write the warning in the row's notes. No redo. |
+| Copilot says you reached the daily limit | Note the row and the time it gives. Wait until then and finish the day. If you cannot, tell Jim. Never switch accounts, profiles or browsers. |
+| Another usage limit or "try again later" message | Stop. Note the row and the time, and tell your session. Never switch accounts, profiles or browsers to get around it. |
 | The app asks you to sign in again | Sign in again in the same profile, and note it. |
 | The label or mode changed | Stop and tell your session before the next row. |
 | An answer mentions your earlier chats, your files or your email | Finish the row as normal, and note it. |
-| You run out of time | Stop at the end of a row and tell your session. The rest is done the next day, and Jim logs it. |
+| You cannot do a booked day, or you run out of time | Tell Jim. Stop at the end of a row. The rest moves to another date, under the booking rules. |
 
 ## Never
 

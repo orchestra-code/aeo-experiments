@@ -597,7 +597,8 @@ def test_check_day_gemini_missing_duplicate_multi_turn_extra(tmp_path):
     text = exports.format_report(rep)
     assert "Gemini, w1: 3 of 5 chats found." in text
     assert "Missing: rows 4 (b2b_14), 5 (b2b_17)." in text
-    assert "export it to Docs, then download the Docs folder again" in text
+    assert "export button at the top right of the chat window, then download the Docs folder again" in text
+    assert "Another study prompt was sent inside the chat of row 3 (b2b_09)" in text
     shown = exports.format_row(rep, 1)
     assert "https://gemini.google.com/app/g1" in shown and "Best CRMs - G2" in shown
     assert LONG in shown
@@ -656,6 +657,204 @@ def test_one_folder_for_both_apps_and_a_drive_folder_zip(tmp_path):
         assert gm["complete"], exports.format_report(gm)
         assert gm["not_gemini"] == 2 and gm["files"]["found"] == 1
         assert "Could not read" not in exports.format_report(gm)
+
+
+# ---------------------------------------------------------------- questions back (pilot, 2026-11-19)
+# Copilot sometimes asks a question back (an input card) instead of answering. The CSV then
+# has the prompt with an empty answer; the collector's reply is another user row in the
+# same chat, then the final answer follows.
+
+FOLLOW = exp013.FOLLOWUP_TEXT
+
+
+def test_followup_text_is_the_same_everywhere():
+    assert exports.FOLLOWUP_TEXT == exp013.FOLLOWUP_TEXT == "No preference. Please give me your recommendations."
+    assert exports.is_followup_text("  no preference.  Please give me your recommendations. ") is False
+    assert exports.is_followup_text("No preference.  Please give me your\nrecommendations.")
+    assert exports.is_followup_text("No preference. Please give me your recommendations\u200b.")
+
+
+def asked_back(name, start, prompt, final, replies=(FOLLOW,), question="", cite=CITE):
+    """One chat asked back: prompt, tool row, placeholder, the question (often empty),
+    then per follow-up a user row, a tool row and a placeholder, and at the end the final
+    answer. ``start``: "MM/DD HH:MM"; each follow-up comes one minute after the last."""
+    day, hm = start.split()
+    h, m = map(int, hm.split(":"))
+
+    def t(k, sec):
+        mm = h * 60 + m + k
+        return f"{day}/2026 {mm // 60:02d}:{mm % 60:02d}:{sec:02d} +00:00"
+
+    rows = [[t(0, 0), prompt, "user", name], [t(0, 0), "", "api_tool", name],
+            [t(0, 5), "Searching for solutions...", "bot", name], [t(0, 8), question, "bot", name]]
+    for k, reply in enumerate(replies, start=1):
+        rows += [[t(k, 0), reply, "user", name], [t(k, 0), "", "api_tool", name],
+                 [t(k, 5), "Searching for solutions...", "bot", name]]
+        if k < len(replies):
+            rows.append([t(k, 8), "", "bot", name])  # asked again, as a card
+    rows.append([t(len(replies), 9), f"{final} {cite}" if cite else final, "bot", name])
+    return rows
+
+
+def test_copilot_question_back_with_the_followup_is_one_chat(tmp_path):
+    rows = asked_back("Payroll Help", "12/07 18:00", P1, A1) + cp_chat("Next", "12/07 18:05", P6, A9)
+    parsed = exports.parse_copilot_csv(csv_bytes(rows), PROMPTS, "America/Los_Angeles")
+    assert parsed["ignored"] == 0 and parsed["n_turns"] == 2 and parsed["orphans"] == 0
+    c = {x["item_id"]: x for x in parsed["chats"]}["b2b_01"]
+    assert c["response_text"] == A1 and c["followups"] == [FOLLOW]
+    assert c["flags"] == ["asked_back"]  # no several_reply_rows, no followup_not_fixed_text
+    assert c["first_reply"] == "" and c["cite_refs"] == ["turn1search7"]
+    assert c["placeholders"] == ["Searching for solutions...", "Searching for solutions..."]
+    assert c["answer_time_raw"] == "12/07/2026 18:01:09 +00:00"
+    (tmp_path / "a.csv").write_bytes(csv_bytes(rows))
+    (tmp_path / "Payroll Help 1.md").write_bytes(cp_md(A1))  # the final answer's Markdown
+    (tmp_path / "Next 1.md").write_bytes(cp_md(A9))
+    rep = exports.check_folder("copilot", "w1d1", tmp_path, PROMPTS, ["b2b_06", "b2b_01"],
+                               day_date="2026-12-07", tz_name="America/Los_Angeles")
+    assert rep["complete"], exports.format_report(rep)
+    row = rep["rows"][1]
+    assert row["flags"] == ["asked_back"] and row["doc"]["name"] == "Payroll Help 1"
+    text = exports.format_report(rep)
+    assert ("Asked back and answered: row 2 (b2b_01). The app asked a question, you replied, "
+            "and its final answer is used. This is not an error. Nothing to do.") in text
+    assert "Error answer" not in text and "Ignored" not in text and "Different follow-up" not in text
+    assert "Follow-ups sent (1): " + FOLLOW in exports.format_row(rep, 2)
+
+
+def test_pilot_row_7_style_replies_are_followups_not_chats(tmp_path):
+    # The pilot's collector answered the question in her own words, twice.
+    rows = asked_back("Payroll Software", "11/19 18:00", P1, A1, replies=("Workday", "Payroll only"))
+    (tmp_path / "a.csv").write_bytes(csv_bytes(rows))
+    (tmp_path / "Payroll Software 1.md").write_bytes(cp_md(A1))
+    rep = exports.check_folder("copilot", "pilot", tmp_path, PROMPTS, ["b2b_01"],
+                               day_date="2026-11-19", tz_name="America/Los_Angeles")
+    assert rep["complete"] and rep["ignored"] == 0, exports.format_report(rep)
+    row = rep["rows"][0]
+    assert row["flags"] == ["asked_back", "followup_not_fixed_text"]
+    assert row["chat"]["followups"] == ["Workday", "Payroll only"]
+    assert row["chat"]["response_text"] == A1
+    text = exports.format_report(rep)
+    assert "Asked back and answered: row 1 (b2b_01)" in text
+    assert ("Different follow-up: on row 1 (b2b_01) your reply to the question was not the "
+            "follow-up text from the page. Nothing to redo.") in text
+    assert "The chat is there. Nothing to redo." in text
+
+
+def test_earlier_reply_does_not_make_several_reply_rows():
+    question = "Which payroll system do you use today?"
+    rows = asked_back("Q", "12/07 18:00", P1, A1, question=question)
+    c = exports.parse_copilot_csv(csv_bytes(rows), PROMPTS)["chats"][0]
+    assert c["flags"] == ["asked_back"] and c["first_reply"] == question
+    assert c["response_text"] == A1
+    # two real replies after the follow-up: flagged, the last is the answer
+    rows.append([rows[-1][0].replace(":09 +", ":30 +"), A14, "bot", "Q"])
+    c = exports.parse_copilot_csv(csv_bytes(rows), PROMPTS)["chats"][0]
+    assert c["flags"] == ["asked_back", "several_reply_rows"] and c["response_text"] == A14
+
+
+def test_a_late_non_study_message_is_its_own_chat():
+    rows = asked_back("Q", "12/07 18:00", P1, A1)
+    # the follow-up comes 13 hours after the prompt (past FOLLOWUP_WINDOW): not a follow-up
+    for r in rows[4:]:
+        r[0] = r[0].replace("12/07/2026 18:01:", "12/08/2026 07:01:")
+    parsed = exports.parse_copilot_csv(csv_bytes(rows), PROMPTS)
+    assert parsed["ignored"] == 1
+    c = parsed["chats"][0]
+    assert c["followups"] == [] and c["response_text"] == "" and "asked_back" not in c["flags"]
+    rep = exports.check_day("copilot", "w1d1", parsed, ["b2b_01"], PROMPTS)
+    assert "error_answer" in rep["rows"][0]["flags"]
+    assert "do not redo it: paste the follow-up text" in exports.format_report(rep)
+
+
+def test_a_followup_after_the_usage_limit_wait_is_still_a_followup():
+    rows = asked_back("Q", "12/07 18:00", P1, A1)
+    # Copilot's limit hit before the reply; the reply comes after it lifts, 4 hours later
+    for r in rows[4:]:
+        r[0] = r[0].replace("12/07/2026 18:01:", "12/07/2026 22:01:")
+    parsed = exports.parse_copilot_csv(csv_bytes(rows), PROMPTS)
+    c = parsed["chats"][0]
+    assert parsed["ignored"] == 0 and "asked_back" in c["flags"] and c["followups"] == [FOLLOW]
+
+
+def test_still_asking_after_two_followups_needs_no_redo(tmp_path):
+    rows = asked_back("Q", "12/07 18:00", P1, "", replies=(FOLLOW, FOLLOW), cite=None)
+    (tmp_path / "a.csv").write_bytes(csv_bytes(rows))
+    rep = exports.check_folder("copilot", "w1d1", tmp_path, PROMPTS, ["b2b_01"],
+                               day_date="2026-12-07")
+    assert rep["rows"][0]["flags"] == ["asked_back", "still_asking"]
+    assert rep["complete"], exports.format_report(rep)  # no Markdown needed, no redo
+    assert "Still asking: row 1 (b2b_01)" in exports.format_report(rep)
+
+
+def test_a_second_study_prompt_in_the_chat_is_still_a_new_chat():
+    rows = cp_chat("Same", "12/07 18:00", P1, A1) + cp_chat("Same", "12/07 18:02", P6, A9)
+    parsed = exports.parse_copilot_csv(csv_bytes(rows), PROMPTS)
+    assert [c["item_id"] for c in parsed["chats"]] == ["b2b_01", "b2b_06"]
+    assert all(c["followups"] == [] for c in parsed["chats"])
+
+
+def test_copilot_rows_run_over_to_a_second_date():
+    # the daily limit: rows 1 and 2 on Dec 7, row 3 on Dec 8
+    rows = (cp_chat("A", "12/07 18:00", P1, A1) + cp_chat("B", "12/07 18:05", P6, A9)
+            + cp_chat("C", "12/08 18:00", P9, A14))
+    parsed = exports.parse_copilot_csv(csv_bytes(rows), PROMPTS, "America/Los_Angeles")
+    sheet = ["b2b_01", "b2b_06", "b2b_09"]
+    one = exports.check_day("copilot", "w1d1", parsed, sheet, PROMPTS, day_date="2026-12-07")
+    assert one["n_found"] == 2 and one["other_days"] == {"2026-12-08": 1}
+    two = exports.check_day("copilot", "w1d1", parsed, sheet, PROMPTS,
+                            day_date=["2026-12-08", "2026-12-07"])
+    assert two["n_found"] == 3 and two["other_days"] == {}
+    assert two["day_date"] == "2026-12-07, 2026-12-08"
+    two["files"] = {"used": ["a.csv"], "found": 1}
+    assert "chats from 2026-12-07 and 2026-12-08." in exports.format_report(two)
+
+
+def test_gemini_top_right_export_with_a_followup_scores_the_last_response(tmp_path):
+    turns = [(P1, simple_answer("Which CRM do you use today?"), []),
+             (FOLLOW, rich_answer(), SOURCES)]
+    (tmp_path / "a.docx").write_bytes(make_docx(turns, chat_id="g1"))
+    rep = exports.check_folder("gemini", "w1d1", tmp_path, PROMPTS, ["b2b_01"])
+    assert rep["complete"], exports.format_report(rep)
+    row = rep["rows"][0]
+    assert row["flags"] == ["asked_back"]
+    c = row["chat"]
+    assert c["followups"] == [FOLLOW] and c["first_reply"] == "Which CRM do you use today?"
+    assert c["response_text"].startswith("Here are some options.") and LONG in c["response_text"]
+    assert [s["url"] for s in c["sources"]] == [u for _t, u in SOURCES]
+    assert rep["sent_inside"] == [] and "multi_turn" not in row["flags"]
+    assert "Asked back and answered: row 1 (b2b_01)" in exports.format_report(rep)
+
+
+def test_gemini_md_followup_not_fixed_text_and_still_asking():
+    md = (GEMINI_MD + "\n---\n\n*User prompt: Workday*\n\nResponse: Which modules?\n\n---\n\n"
+          "*User prompt: " + FOLLOW + "*\n\nResponse: " + LONG + "\n")
+    doc = exports.parse_gemini_md(md)
+    assert len(doc["turns"]) == 3
+    recs = [{"file": "x.md", "inner_path": "", "sha256": "0" * 64, "kind": "md",
+             "file_time": None, "doc": doc, "error": None}]
+    rep = exports.check_day("gemini", "w1d1", recs, ["b2b_01"], PROMPTS)
+    row = rep["rows"][0]
+    assert row["flags"] == ["asked_back", "followup_not_fixed_text"]
+    assert row["chat"]["followups"] == ["Workday", FOLLOW] and row["chat"]["response_text"] == LONG
+    assert row["chat"]["sources"] == []  # the last response's own sources
+    # still asking after the follow-ups
+    doc["turns"][-1]["response_text"] = "Which payroll modules do you need?"
+    rep = exports.check_day("gemini", "w1d1", recs, ["b2b_01"], PROMPTS)
+    assert rep["rows"][0]["flags"] == ["asked_back", "followup_not_fixed_text", "still_asking"]
+    assert rep["complete"]
+
+
+def test_gemini_doc_without_a_prompt_explains_the_export_button(tmp_path):
+    # "Export to Docs" under the answer: no "User prompt:" turn and no chat link.
+    body = [_p(_run("CRM options"), style="Heading1"), _p(_run(LONG))]
+    doc = (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+           f'<w:document xmlns:w="{W}" xmlns:r="{R}"><w:body>{"".join(body)}</w:body></w:document>')
+    (tmp_path / "gemini docs.zip").write_bytes(_zip([("gemini docs/a.docx", _zip([("word/document.xml", doc)]))]))
+    rep = exports.check_folder("gemini", "w1d1", tmp_path, PROMPTS, ["b2b_01"])
+    assert not rep["complete"] and rep["no_prompt_docs"] == 1
+    text = exports.format_report(rep)
+    assert "1 Word file has no prompt in it" in text
+    assert "export button at the top right of the chat window" in text
 
 
 # ---------------------------------------------------------------- kit tools stay stdlib-only

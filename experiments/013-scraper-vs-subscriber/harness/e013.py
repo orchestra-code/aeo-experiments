@@ -4,16 +4,19 @@ Usage (repo root):
     E013="uv run python experiments/013-scraper-vs-subscriber/harness/e013.py"
     $E013 status [--offline]
     $E013 config --serpapi-location "Pittsburgh,Pennsylvania,United States"
-    $E013 schedule --day D --date YYYY-MM-DD --copilot HH:MM --gemini HH:MM [--tz ZONE]
+    $E013 schedule --day D [D ...] --date YYYY-MM-DD [...] --tz ZONE --first HH:MM [--second HH:MM]
+    $E013 schedule --day D --date YYYY-MM-DD --tz ZONE --copilot HH:MM [--gemini HH:MM]
     $E013 run --day D --platform copilot|gemini [--allow-unscheduled]
     $E013 tick                       # launchd runs this every 10 minutes
-    $E013 ingest --day D [--platform copilot|gemini] [--date YYYY-MM-DD]
+    $E013 ingest --day D [--platform copilot|gemini] [--date YYYY-MM-DD [YYYY-MM-DD]]
     $E013 kit                        # builds raw/kit/e013-kit/ and raw/kit/e013-kit.zip
     $E013 launchd-plist              # prints the launchd job (never installs it)
     $E013 smoke --arm cp_search|gm_free [--location L]   # one NON-study prompt
 
-Days: ``pilot`` (10 prompts) and ``w1``, ``w2``, ``w3`` (40). Each day has two blocks, one
-per platform, in ``exp013.BLOCK_ORDER``. When a block starts, the platform's automated
+Days: ``pilot`` (10 prompts, done 2026-11-19) and 15 wave days ``w1d1`` .. ``w3d5`` (8
+prompts each: wave 1 to 3, slot 1 to 5; slot s has the same 8 prompts in every wave,
+``exp013.slot_items``). Each day has two blocks, one per platform, in
+``exp013.BLOCK_ORDER``, with one prompt order for both apps on wave days. When a block starts, the platform's automated
 arm starts on the study computer: ``cp_search`` (SerpApi, ``collect_serpapi.py``) for
 Copilot and ``gm_free`` (DataForSEO, ``collect_dataforseo.py``) for Gemini. ``tick`` does
 that at the booked start time, on the booked date only.
@@ -46,9 +49,15 @@ import exp013  # noqa: E402
 
 LAUNCHD_LABEL = "io.spyglasses.aeo-exp013"
 TICK_INTERVAL_S = 600
-#: Wave rule (spec, wave procedure): each wave's first block starts 10:00 to 14:00 ET.
-WAVE_WINDOW_ET = (time(10, 0), time(14, 0))
-WAVE_SPAN_DAYS = 14
+#: Wave-day rules (spec, wave procedure). The first block starts 09:00 to 15:00 in the
+#: booking's own time zone (the collector's).
+WAVE_WINDOW_LOCAL = (time(9, 0), time(15, 0))
+#: The same slot's waves (w1dS, w2dS, w3dS) are 5 to 14 calendar days apart, in order.
+SLOT_GAP_DAYS = (5, 14)
+#: Every wave day falls within this many days of w1d1.
+WAVE_SPAN_DAYS = 42
+#: When only one block's time is given, the other is this many minutes away.
+DEFAULT_GAP_MIN = 45
 #: Docs copied into the kit when they exist (written separately; a missing one warns).
 KIT_DOCS = {
     "kit_start_here.md": "START HERE.md",
@@ -56,6 +65,10 @@ KIT_DOCS = {
     "collection_protocol.md": "guide/collection_protocol.md",
 }
 KIT_TOOLS = ("exports.py", "check_exports.py")
+#: Days with a page, a log and an exports folder in the kit. The pilot (done 2026-11-19)
+#: is left out of kits built after it; its id stays in ``kit_config.json`` so the
+#: checker still accepts it.
+KIT_DAYS = exp013.WAVE_DAYS
 
 
 # ---------------------------------------------------------------- schedule rules
@@ -80,15 +93,16 @@ def validate_booking(day: str, entry: dict, existing: dict, frozen: bool) -> lis
     other bookings ``existing`` (day -> entry). Empty list = OK. Pure (spec rules):
 
     - both blocks are on the date, and the block order is ``exp013.BLOCK_ORDER[day]``
-      (the first block starts earlier);
-    - waves only once the spec is frozen; a wave's first block starts 10:00 to 14:00
-      America/New_York; one wave per day and no wave the day after another; every wave
-      within 14 days of w1 (w1 is booked first and comes first); waves after the pilot.
-      The pilot has no time-window rule.
+      (the first block starts earlier). The pilot has no other rule.
+    - wave days (``w1d1`` .. ``w3d5``): only once the spec is frozen; the first block
+      starts 09:00 to 15:00 in the booking's own time zone; at most one wave day per
+      date; after the pilot; the same slot's waves in order (w1 before w2 before w3),
+      5 to 14 calendar days apart (10 to 28 for w1 and w3 when w2 is not booked yet);
+      every wave day within 42 days of w1d1, which is booked first.
     """
     errors: list[str] = []
     if day not in exp013.DAYS:
-        return [f"unknown day {day!r}; expected one of {exp013.DAYS}"]
+        return [f"unknown day {day!r}; expected one of {', '.join(exp013.DAYS)}"]
     try:
         the_date = date.fromisoformat(entry["date"])
     except (ValueError, KeyError, TypeError):
@@ -105,42 +119,88 @@ def validate_booking(day: str, entry: dict, existing: dict, frozen: bool) -> lis
     if not starts[first] < starts[second]:
         errors.append(f"{day} starts with the {first} block: --{first} must be earlier than "
                       f"--{second}")
-    if day not in exp013.WAVES:
+    if not exp013.is_wave_day(day):
         return errors
     if not frozen:
-        errors.append("waves can be booked only after the spec is frozen (spec header "
+        errors.append("wave days can be booked only after the spec is frozen (spec header "
                       "'Frozen commit' is 'not yet')")
-    et = ZoneInfo(exp013.STUDY_TZ)
-    first_et = starts[first].astimezone(et)
-    lo, hi = WAVE_WINDOW_ET
-    if not (lo <= first_et.time() <= hi):
-        errors.append(f"a wave's first block must start between {lo:%H:%M} and {hi:%H:%M} "
-                      f"Eastern; {first_et:%H:%M} ET was given")
-    waves = {d: date.fromisoformat(e["date"]) for d, e in existing.items()
-             if d in exp013.WAVES and d != day}
-    waves[day] = the_date
-    for other, d in waves.items():
-        if other != day and abs((d - the_date).days) <= 1:
-            errors.append(f"{day} on {the_date} is on or next to {other} ({d}); waves need a "
-                          "day off between them")
-    if "w1" not in waves:
-        errors.append("book w1 first; every wave must be within 14 days of w1")
+    lo, hi = WAVE_WINDOW_LOCAL
+    local = starts[first].time()
+    if not (lo <= local <= hi):
+        errors.append(f"a wave day's first block must start between {lo:%H:%M} and {hi:%H:%M} "
+                      f"in the booking's time zone ({entry['tz']}); {local:%H:%M} was given")
+    booked = {d: date.fromisoformat(e["date"]) for d, e in existing.items()
+              if exp013.is_wave_day(d) and d != day}
+    booked[day] = the_date
+    for other, d in sorted(booked.items()):
+        if other != day and d == the_date:
+            errors.append(f"{day} is on the same date as {other} ({d}); one wave day per date")
+    wave, slot = exp013.day_wave_slot(day)
+    same_slot = [(w, f"{w}d{slot}") for w in exp013.WAVES if f"{w}d{slot}" in booked]
+    lo_gap, hi_gap = SLOT_GAP_DAYS
+    for i, (wa, da) in enumerate(same_slot):
+        for wb, db in same_slot[i + 1:]:
+            if day not in (da, db):
+                continue
+            k = int(wb[1:]) - int(wa[1:])
+            gap = (booked[db] - booked[da]).days
+            if gap <= 0:
+                errors.append(f"{db} ({booked[db]}) must come after {da} ({booked[da]})")
+            elif not (lo_gap * k <= gap <= hi_gap * k):
+                errors.append(f"{da} ({booked[da]}) and {db} ({booked[db]}) are {gap} days "
+                              f"apart; the same slot's waves must be {lo_gap * k} to "
+                              f"{hi_gap * k} days apart")
+    if "w1d1" not in booked:
+        errors.append(f"book w1d1 first; every wave day must be within {WAVE_SPAN_DAYS} days "
+                      "of w1d1")
     else:
-        w1 = waves["w1"]
-        for other, d in sorted(waves.items()):
-            if d < w1:
-                errors.append(f"{other} ({d}) is before w1 ({w1})")
-            elif (d - w1).days > WAVE_SPAN_DAYS:
-                errors.append(f"{other} ({d}) is more than {WAVE_SPAN_DAYS} days after w1 ({w1})")
-    order = [w for w in exp013.WAVES if w in waves]
-    for a, b in zip(order, order[1:]):
-        if waves[a] >= waves[b]:
-            errors.append(f"{b} ({waves[b]}) must come after {a} ({waves[a]})")
+        anchor = booked["w1d1"]
+        for other, d in sorted(booked.items()):
+            if other == "w1d1" or (day != "w1d1" and other != day):
+                continue
+            if abs((d - anchor).days) > WAVE_SPAN_DAYS:
+                errors.append(f"{other} ({d}) is more than {WAVE_SPAN_DAYS} days from w1d1 "
+                              f"({anchor})")
     pilot = existing.get("pilot")
-    if pilot and day != "pilot":
-        if the_date <= date.fromisoformat(pilot["date"]):
-            errors.append(f"{day} ({the_date}) must come after the pilot ({pilot['date']})")
+    if pilot and the_date <= date.fromisoformat(pilot["date"]):
+        errors.append(f"{day} ({the_date}) must come after the pilot ({pilot['date']})")
     return sorted(set(errors), key=errors.index)
+
+
+def fill_times(day: str, copilot: str | None, gemini: str | None, first: str | None = None,
+               second: str | None = None, gap_min: int = DEFAULT_GAP_MIN) -> dict:
+    """``{"copilot": HH:MM, "gemini": HH:MM}`` for ``day`` from what was given.
+
+    Either both app times (``--copilot``, ``--gemini``), or block times in the day's
+    order (``--first``, optionally ``--second``), or one app time. A missing time is
+    ``gap_min`` minutes after the first block (when the second is missing) or before the
+    second (when the first is missing). ValueError when nothing or too much is given."""
+    from datetime import timedelta
+
+    a, b = exp013.BLOCK_ORDER[day]
+    if first or second:
+        if copilot or gemini:
+            raise ValueError("give --first/--second or --copilot/--gemini, not both")
+        given = {a: first, b: second}
+    else:
+        given = {"copilot": copilot, "gemini": gemini}
+    if not given[a] and not given[b]:
+        raise ValueError("give a start time: --first HH:MM, or --copilot / --gemini HH:MM")
+    gap = timedelta(minutes=gap_min)
+
+    def shift(hhmm: str, delta) -> str:
+        t = datetime.combine(date(2000, 1, 2), parse_hhmm(hhmm)) + delta
+        if t.date() != date(2000, 1, 2):
+            raise ValueError(f"{hhmm} {'+' if delta > timedelta(0) else '-'} {gap_min} minutes "
+                             "is on another date")
+        return t.strftime("%H:%M")
+
+    out = {p: parse_hhmm(v).strftime("%H:%M") for p, v in given.items() if v}
+    if a not in out:
+        out[a] = shift(out[b], -gap)
+    if b not in out:
+        out[b] = shift(out[a], gap)
+    return {"copilot": out["copilot"], "gemini": out["gemini"]}
 
 
 # ---------------------------------------------------------------- tick rules
@@ -295,44 +355,79 @@ def cmd_tick(a) -> int:
 
 
 def cmd_schedule(a) -> int:
-    entry = {"date": a.date, "tz": a.tz, "copilot": a.copilot, "gemini": a.gemini}
-    sched = exp013.load_schedule()
-    existing = {d: e for d, e in sched["days"].items() if d != a.day}
-    errors = validate_booking(a.day, entry, existing, exp013.is_frozen())
-    if errors:
-        print(f"not booked: {a.day}")
-        for e in errors:
-            print(f"  - {e}")
+    """Book one or more days. ``--day`` and ``--date`` take one value each or several
+    (paired by position); the times apply to every day listed. All or nothing: each
+    booking is checked against the schedule plus the ones before it in the list, and
+    nothing is written if any is refused."""
+    if len(a.day) != len(a.date):
+        print(f"not booked: {len(a.day)} days but {len(a.date)} dates (pair them in order)")
         return 1
-    entry["copilot"] = parse_hhmm(a.copilot).strftime("%H:%M")
-    entry["gemini"] = parse_hhmm(a.gemini).strftime("%H:%M")
-    entry["updated_at"] = exp013.now_iso()
-    sched["days"][a.day] = entry
+    if len(set(a.day)) != len(a.day):
+        print("not booked: a day is listed twice")
+        return 1
+    sched = exp013.load_schedule()
+    days = dict(sched["days"])
+    new, failed = {}, False
+    for day, the_date in zip(a.day, a.date):
+        try:
+            times = fill_times(day, a.copilot, a.gemini, a.first, a.second)
+        except ValueError as e:
+            print(f"not booked: {day}\n  - {e}")
+            failed = True
+            continue
+        entry = {"date": the_date, "tz": a.tz, **times}
+        existing = {d: e for d, e in days.items() if d != day}
+        errors = validate_booking(day, entry, existing, exp013.is_frozen())
+        if errors:
+            print(f"not booked: {day}")
+            for e in errors:
+                print(f"  - {e}")
+            failed = True
+            continue
+        entry["updated_at"] = exp013.now_iso()
+        days[day] = new[day] = entry
+    if failed:
+        if len(a.day) > 1:
+            print("nothing was booked; fix the days above and run the whole command again")
+        return 1
+    sched["days"] = days
     exp013.write_json(exp013.schedule_path(), sched)
-    started = load_tick_state()["started"].get(a.day)
-    if started:
-        print(f"note: {a.day} already has started blocks ({', '.join(started)}); those are "
-              "not started again")
-    print(f"booked {a.day}")
+    started = load_tick_state()["started"]
+    for day in new:
+        if started.get(day):
+            print(f"note: {day} already has started blocks ({', '.join(started[day])}); those "
+                  "are not started again")
+    print(f"booked {', '.join(new)}")
     print_schedule(sched)
     return 0
 
 
 def print_schedule(sched: dict) -> None:
+    """The bookings, the pilot first, then each wave's 5 days (an unbooked wave on one line)."""
     started = load_tick_state()["started"]
     et = ZoneInfo(exp013.STUDY_TZ)
-    for day in exp013.DAYS:
+
+    def line(day: str) -> str:
         e = sched["days"].get(day)
         if not e:
-            print(f"  {day:6} not booked")
-            continue
+            return f"  {day:6} not booked"
         parts = []
         for p in exp013.BLOCK_ORDER[day]:
             mark = " (started)" if p in (started.get(day) or {}) else ""
             parts.append(f"{p} {e[p]}{mark}")
         first_et = block_start(e, exp013.BLOCK_ORDER[day][0]).astimezone(et)
-        print(f"  {day:6} {e['date']} {e['tz']}: " + ", then ".join(parts)
-              + (f"  [first block {first_et:%H:%M} ET]" if e["tz"] != exp013.STUDY_TZ else ""))
+        weekday = date.fromisoformat(e["date"]).strftime("%a")
+        return (f"  {day:6} {weekday} {e['date']} {e['tz']}: " + ", then ".join(parts)
+                + (f"  [{first_et:%H:%M} ET]" if e["tz"] != exp013.STUDY_TZ else ""))
+
+    print(line("pilot"))
+    for wave in exp013.WAVES:
+        wdays = exp013.wave_days(wave)
+        if not any(d in sched["days"] for d in wdays):
+            print(f"  {wave}d1-{wave}d5 not booked")
+            continue
+        for d in wdays:
+            print(line(d))
 
 
 def cmd_config(a) -> int:
@@ -363,8 +458,8 @@ def cmd_run(a) -> int:
     if entry is None and not a.allow_unscheduled:
         print(f"refused: {a.day} is not in schedule.json (book it, or pass --allow-unscheduled)")
         return 1
-    if a.day in exp013.WAVES and not exp013.is_frozen():
-        print("refused: waves run only after the spec is frozen")
+    if exp013.is_wave_day(a.day) and not exp013.is_frozen():
+        print("refused: wave days run only after the spec is frozen")
         return 1
     if entry and _today_in(entry) != date.fromisoformat(entry["date"]):
         print(f"WARNING: {a.day} is booked for {entry['date']}, not today. A run on another "
@@ -393,7 +488,7 @@ def cmd_ingest(a) -> int:
 
     day = a.day
     entry = exp013.load_schedule()["days"].get(day)
-    day_date = a.date or (entry["date"] if entry else None)
+    day_date = a.date or ([entry["date"]] if entry else None)
     tz = entry["tz"] if entry else exp013.STUDY_TZ
     folder = exp013.ui_exports_dir(day)
     if not folder.exists():
@@ -410,7 +505,7 @@ def cmd_ingest(a) -> int:
         sheet = exp013.sheet_order(day, platform)
         report = exports.check_folder(platform, day, folder, prompts, sheet,
                                       day_date=day_date if platform == "copilot" else None,
-                                      tz_name=tz)
+                                      tz_name=tz, followup_text=exp013.FOLLOWUP_TEXT)
         print(exports.format_report(report))
         print()
         out = exp013.answers_dir(arm, day)
@@ -437,9 +532,14 @@ def cmd_ingest(a) -> int:
 
 def answer_record(arm: str, day: str, platform: str, row: dict, files: dict) -> dict:
     c = row["chat"]
+    wave, slot = exp013.day_wave_slot(day)
     rec = {
-        "arm": arm, "day": day, "platform": platform, "item_id": row["item_id"],
+        "arm": arm, "day": day, "wave": wave, "slot": slot, "platform": platform,
+        "item_id": row["item_id"],
         "row": row["row"], "text": c["response_text"], "sources": c.get("sources") or [],
+        # Question back: the collector's replies, and the app's first reply (the question).
+        # ``text`` is then the final answer.
+        "followups": c.get("followups") or [], "first_reply": c.get("first_reply"),
         "match": row["match"], "flags": row["flags"], "prompt_found": c["prompt"],
         "time_raw": c.get("time_raw"), "time": c.get("time"),
         "duplicates": [{k: d.get(k) for k in ("conversation", "chat_url", "time_raw", "file",
@@ -508,7 +608,7 @@ Your Cowork session fills this in during onboarding, from what you tell it.
 - Copilot activity history download, exact path:
 - Copilot activity file name:
 - Minutes until the practice chat showed up in the activity file:
-- Gemini Export to Docs worked:
+- Gemini export from the button at the top right of the chat window worked:
 - Drive steps worked (folder made, Doc moved, zip downloaded):
 - Checker run on the practice files:
 
@@ -522,11 +622,17 @@ them to Jim. The study computer starts the public routes at these times.
 
 Rules:
 
-- The pilot is one day. Waves 1, 2 and 3 are three more days, with at least one day off
-  between waves, all within 14 days of wave 1.
-- On a wave day the first block starts between 10:00 and 14:00 **Eastern** time.
+- There are 15 collection days: 5 in each wave (w1d1 to w1d5, w2d1 to w2d5, w3d1 to
+  w3d5). Each day is 8 prompts in Copilot and the same 8 in Gemini, about an hour.
+- At most one collection day per date.
+- The first block starts between 9:00 and 15:00 (3 pm) **in your own time zone**. The
+  second block starts about 45 minutes later, or whenever the first one is done.
+- Day 1 of wave 2 has the same prompts as day 1 of wave 1, and so on. The same day
+  number must be 5 to 14 days apart from one wave to the next: for example w1d1 on a
+  Monday, w2d1 the Monday after, w3d1 the Monday after that.
+- Every day is within 6 weeks of w1d1.
 - Block order is fixed: {order}.
-- Waves happen only after Jim approves the pilot.
+- Wave days happen only after Jim approves the pilot.
 
 Time zone:
 
@@ -547,9 +653,13 @@ def kit_config(prompts: dict[str, str]) -> dict:
     return {
         "experiment": exp013.EXP_NAME,
         "days": list(exp013.DAYS),
+        "kit_days": list(KIT_DAYS),
+        "day_wave_slot": {d: list(exp013.day_wave_slot(d)) for d in exp013.DAYS},
         "platforms": list(exp013.PLATFORMS),
         "pilot_items": list(exp013.PILOT_ITEMS),
+        "slots": {str(k): list(v) for k, v in exp013.slot_items().items()},
         "block_order": {d: list(v) for d, v in exp013.BLOCK_ORDER.items()},
+        "followup_text": exp013.FOLLOWUP_TEXT,
         "prompts": prompts,
         "prompts_sha256": exp013.PROMPTS_SHA256,
         "sheet_order": {d: {p: exp013.sheet_order(d, p) for p in exp013.PLATFORMS}
@@ -574,15 +684,15 @@ def build_kit(out_root: Path, log=print) -> Path:
     if zpath.exists():
         zpath.unlink()
     prompts_full = make_sheets.check_prompts()
-    for day in exp013.DAYS:
+    for day in KIT_DAYS:
         make_sheets.write_day(day, kit, prompts_full)
     (kit / "logs" / "setup_log.md").write_text(SETUP_LOG)
-    order = "; ".join(f"{d} {' then '.join(p.title() for p in v)}"
-                      for d, v in exp013.BLOCK_ORDER.items())
-    rows = "\n".join(f"| {d} |  | {v[0].title()} |  | {v[1].title()} |  |"
-                     for d, v in exp013.BLOCK_ORDER.items())
+    firsts = {p: [d for d in KIT_DAYS if exp013.BLOCK_ORDER[d][0] == p] for p in exp013.PLATFORMS}
+    order = "; ".join(f"{p.title()} first on {', '.join(ds)}" for p, ds in firsts.items())
+    rows = "\n".join(f"| {d} |  | {exp013.BLOCK_ORDER[d][0].title()} |  | "
+                     f"{exp013.BLOCK_ORDER[d][1].title()} |  |" for d in KIT_DAYS)
     (kit / "logs" / "schedule.md").write_text(SCHEDULE_MD.format(order=order, rows=rows))
-    for day in exp013.DAYS:
+    for day in KIT_DAYS:
         d = kit / "exports" / day
         d.mkdir(parents=True, exist_ok=True)
         (d / ".keep").write_text("")
@@ -728,11 +838,22 @@ def cmd_status(a) -> int:
     print("answers (usable / expected):")
     arms = list(exp013.ARMS)
     print("  " + f"{'day':6}" + "".join(f"{arm:>11}" for arm in arms))
-    for day in exp013.DAYS:
-        n = len(exp013.items_for(day))
-        got = {"cp_paid": hand_count("cp_paid", day), "gm_paid": hand_count("gm_paid", day),
-               "cp_search": cs.usable_count(day), "gm_free": len(cd.collected(day))}
-        print("  " + f"{day:6}" + "".join(f"{f'{got[arm]}/{n}':>11}" for arm in arms))
+
+    def counts(day: str) -> dict:
+        return {"cp_paid": hand_count("cp_paid", day), "gm_paid": hand_count("gm_paid", day),
+                "cp_search": cs.usable_count(day), "gm_free": len(cd.collected(day))}
+
+    def show(label: str, got: dict, n: int) -> None:
+        print("  " + f"{label:6}" + "".join(f"{f'{got[arm]}/{n}':>11}" for arm in arms))
+
+    show("pilot", counts("pilot"), len(exp013.items_for("pilot")))
+    for wave in exp013.WAVES:
+        total = dict.fromkeys(arms, 0)
+        for day in exp013.wave_days(wave):
+            got = counts(day)
+            show(day, got, len(exp013.items_for(day)))
+            total = {arm: total[arm] + got[arm] for arm in arms}
+        show(f"{wave} all", total, sum(len(exp013.items_for(d)) for d in exp013.wave_days(wave)))
     pend = cd.pending()
     by_day = {}
     for t in pend:
@@ -809,12 +930,22 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--force", action="store_true", help="change it after study searches (deviation)")
     s.set_defaults(fn=cmd_config)
 
-    s = sub.add_parser("schedule", help="book a day's two block start times")
-    s.add_argument("--day", required=True, choices=exp013.DAYS)
-    s.add_argument("--date", required=True)
-    s.add_argument("--copilot", required=True, metavar="HH:MM")
-    s.add_argument("--gemini", required=True, metavar="HH:MM")
-    s.add_argument("--tz", default=exp013.STUDY_TZ)
+    s = sub.add_parser(
+        "schedule", help="book the block start times of one or more days",
+        description="Book one or more days. Times are in --tz (the collector's zone). Give "
+                    "--first HH:MM (the day's first block; the second is "
+                    f"{DEFAULT_GAP_MIN} minutes later unless --second is given), or "
+                    "--copilot and --gemini HH:MM (one of them may be left out: it is then "
+                    f"{DEFAULT_GAP_MIN} minutes after the first block, or before the second). "
+                    "Several days: --day w1d1 w1d2 --date 2026-12-07 2026-12-08 (paired in "
+                    "order; the same times for each; all or nothing).")
+    s.add_argument("--day", required=True, nargs="+", choices=exp013.DAYS, metavar="DAY")
+    s.add_argument("--date", required=True, nargs="+", metavar="YYYY-MM-DD")
+    s.add_argument("--first", metavar="HH:MM", help="start of the day's first block")
+    s.add_argument("--second", metavar="HH:MM", help="start of the day's second block")
+    s.add_argument("--copilot", metavar="HH:MM")
+    s.add_argument("--gemini", metavar="HH:MM")
+    s.add_argument("--tz", required=True, help="IANA zone, e.g. America/Los_Angeles")
     s.set_defaults(fn=cmd_schedule)
 
     s = sub.add_parser("run", help="start one platform's automated arm now")
@@ -829,7 +960,9 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("ingest", help="parse raw/ui_exports/<day>/ into raw/answers/")
     s.add_argument("--day", required=True, choices=exp013.DAYS)
     s.add_argument("--platform", choices=exp013.PLATFORMS)
-    s.add_argument("--date", default=None, help="override the booked date (YYYY-MM-DD)")
+    s.add_argument("--date", default=None, nargs="+", metavar="YYYY-MM-DD",
+                   help="override the booked date; give several when the day's Copilot rows "
+                        "ran over to another date")
     s.set_defaults(fn=cmd_ingest)
 
     s = sub.add_parser("kit", help="build the collector's kit folder and zip")

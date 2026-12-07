@@ -13,8 +13,13 @@ Usage, from the kit folder:
     python3 tools/check_exports.py <day> gemini
     python3 tools/check_exports.py <day> <copilot|gemini> --show <row>
 
+``<day>`` is a collection day as named on its page: ``w1d1`` to ``w1d5``, ``w2d1`` to
+``w2d5``, ``w3d1`` to ``w3d5`` (wave, then day of the wave), or ``pilot``.
+
 ``--date`` is the collection date (default: today, on this computer). Copilot's export
-holds every chat on the account, so only that date's chats are checked. ``--show`` prints
+holds every chat on the account, so only that date's chats are checked. Give two dates
+(``--date 2026-12-07 2026-12-08``) when the day's Copilot rows ran over to the next day
+because of Copilot's daily limit. ``--show`` prints
 everything parsed for one row of the day's page, to compare with the app on screen.
 
 Exit code: 0 when the block is complete (or, with ``--show``, the row was found); 1
@@ -42,9 +47,11 @@ def load_config(path=None) -> dict:
 
 def run(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Check one block's exports (experiment 013).")
-    ap.add_argument("day", help="pilot, w1, w2 or w3")
+    ap.add_argument("day", help="the day on the page, for example w1d1 (w1d1 to w3d5, or pilot)")
     ap.add_argument("platform", choices=["copilot", "gemini"])
-    ap.add_argument("--date", default=None, help="collection date, YYYY-MM-DD (default today)")
+    ap.add_argument("--date", default=None, nargs="+", metavar="YYYY-MM-DD",
+                    help="collection date (default today); give two dates when the day's "
+                         "Copilot rows ran over to the next day")
     ap.add_argument("--show", type=int, default=None, metavar="ROW",
                     help="print the parsed chat for this row number of the page")
     args = ap.parse_args(argv)
@@ -52,16 +59,18 @@ def run(argv=None) -> int:
     if args.day not in cfg["days"]:
         print(f"Unknown day {args.day!r}. Use one of: {', '.join(cfg['days'])}.")
         return 2
-    day_date = args.date or date.today().isoformat()
-    try:
-        date.fromisoformat(day_date)
-    except ValueError:
-        print(f"--date must look like 2026-11-24, not {day_date!r}.")
-        return 2
+    day_dates = args.date or [date.today().isoformat()]
+    for d in day_dates:
+        try:
+            date.fromisoformat(d)
+        except ValueError:
+            print(f"--date must look like 2026-11-24, not {d!r}.")
+            return 2
     sheet = cfg["sheet_order"][args.day][args.platform]
     folder = os.path.join(KIT, "exports", args.day)
     report = exports.check_folder(args.platform, args.day, folder, cfg["prompts"], sheet,
-                                  day_date=day_date if args.platform == "copilot" else None)
+                                  day_date=day_dates if args.platform == "copilot" else None,
+                                  followup_text=cfg.get("followup_text"))
     report["folder"] = f"exports/{args.day}/"
     if args.show is not None:
         print(exports.format_row(report, args.show))

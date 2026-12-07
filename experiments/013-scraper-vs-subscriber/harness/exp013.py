@@ -113,16 +113,50 @@ def shared_lexicon_path() -> Path:
 PILOT_ITEMS = tuple(f"b2b_{n:02d}" for n in (1, 6, 9, 14, 17, 22, 25, 30, 33, 38))
 
 PLATFORMS = ("copilot", "gemini")
-#: One pilot day, then three waves (owner's decision, 2026-11-17).
-DAYS = ("pilot", "w1", "w2", "w3")
+#: The three waves. Each wave is collected over 5 collection days ("slots") of 8 prompts,
+#: because Microsoft 365 Copilot allows only about 7 to 9 chats a day (pilot, 2026-11-19).
 WAVES = ("w1", "w2", "w3")
-#: Hand blocks alternate which platform goes first (spec, wave procedure).
-BLOCK_ORDER = {
-    "pilot": ("copilot", "gemini"),
-    "w1": ("copilot", "gemini"),
-    "w2": ("gemini", "copilot"),
-    "w3": ("copilot", "gemini"),
-}
+N_SLOTS = 5
+SLOT_SIZE = 8
+#: Collection days: the pilot (done 2026-11-19), then ``w1d1`` .. ``w3d5``. Slot s holds
+#: the same 8 prompts in every wave (:func:`slot_items`).
+WAVE_DAYS = tuple(f"{w}d{s}" for w in WAVES for s in range(1, N_SLOTS + 1))
+DAYS = ("pilot", *WAVE_DAYS)
+
+
+def day_wave_slot(day: str) -> tuple[str, int | None]:
+    """``("pilot", None)`` for the pilot; ``("w2", 3)`` for ``w2d3``. ValueError otherwise."""
+    if day == "pilot":
+        return "pilot", None
+    if day in WAVE_DAYS:
+        return day[:2], int(day[3:])
+    raise ValueError(f"unknown day {day!r}; expected one of {DAYS}")
+
+
+def is_wave_day(day: str) -> bool:
+    return day in WAVE_DAYS
+
+
+def wave_days(wave: str) -> tuple[str, ...]:
+    """The 5 collection days of one wave, slot order."""
+    return tuple(d for d in WAVE_DAYS if d.startswith(wave + "d"))
+
+
+def _block_order(day: str) -> tuple[str, str]:
+    """Which app goes first. Pilot: Copilot. Wave days: Copilot when slot + wave number
+    (both 1-based) is even, so w1d1 starts with Copilot, w1d2 with Gemini, w2d1 with
+    Gemini, and each slot alternates from wave to wave."""
+    wave, slot = day_wave_slot(day)
+    if slot is None:
+        return ("copilot", "gemini")
+    return ("copilot", "gemini") if (slot + int(wave[1:])) % 2 == 0 else ("gemini", "copilot")
+
+
+BLOCK_ORDER = {d: _block_order(d) for d in DAYS}
+
+#: What the collector pastes, from the page's own copy button, when an app asks a
+#: question back instead of answering (collection protocol).
+FOLLOWUP_TEXT = "No preference. Please give me your recommendations."
 
 #: Arm registry (spec, arm table). ``hand`` arms come from the collector's exports.
 ARMS = {
@@ -153,24 +187,65 @@ EXPECTED_GEMINI_LABEL = "4 Hydrogen"
 #: The non-study prompt for smoke tests. Never one of the 40.
 SMOKE_PROMPT = "What is the tallest building in Pittsburgh?"
 
-#: The study's home time zone (wave window rule, spec wave procedure).
+#: The study's home time zone: the study computer's clock, used for display and as the
+#: ingest fallback for a day that is not booked. Bookings carry their own zone.
 STUDY_TZ = "America/New_York"
 
 
 def items_for(day: str) -> list[str]:
-    if day not in DAYS:
-        raise ValueError(f"unknown day {day!r}; expected one of {DAYS}")
-    if day == "pilot":
+    """The day's item ids: the 10 pilot items, or the 8 prompts of the day's slot."""
+    _wave, slot = day_wave_slot(day)
+    if slot is None:
         return list(PILOT_ITEMS)
-    return [p["item_id"] for p in load_prompts()]
+    return list(slot_items()[slot])
+
+
+_SLOTS: dict[int, tuple[str, ...]] = {}
+
+
+def slot_items() -> dict[int, tuple[str, ...]]:
+    """Slot (1..5) -> its 8 item ids, sorted. Fixed, seeded and independent of any data.
+
+    The 20 categories (prompt-file order) are shuffled with ``{SHEET_SEED}:slots``, then an
+    offset 1..4 is drawn from the same generator. Category i of the shuffle puts its
+    ``shortlist`` prompt in slot ``i % 5`` and its ``evaluate`` prompt in slot
+    ``(i + offset) % 5`` (0-based), so every slot has 4 of each intent from 8 different
+    categories, and a category's two prompts are never on the same day."""
+    if not _SLOTS:
+        import random
+
+        prompts = load_prompts()
+        cats: list[str] = []
+        by: dict[str, dict[str, str]] = {}
+        for p in prompts:
+            if p["category"] not in cats:
+                cats.append(p["category"])
+            by.setdefault(p["category"], {})[p["intent"]] = p["item_id"]
+        rng = random.Random(f"{SHEET_SEED}:slots")
+        order = cats[:]
+        rng.shuffle(order)
+        off = rng.randint(1, N_SLOTS - 1)
+        slots: list[list[str]] = [[] for _ in range(N_SLOTS)]
+        for i, c in enumerate(order):
+            slots[i % N_SLOTS].append(by[c]["shortlist"])
+            slots[(i + off) % N_SLOTS].append(by[c]["evaluate"])
+        _SLOTS.update({n + 1: tuple(sorted(s)) for n, s in enumerate(slots)})
+    return dict(_SLOTS)
 
 
 def sheet_order(day: str, platform: str) -> list[str]:
-    """The collector's prompt order for one hand block (seeded per day and platform)."""
+    """The collector's prompt order for one hand block.
+
+    Wave days: one order for both apps (seeded per day, so it is reshuffled every wave),
+    so the collector works rows 1 to 8 in the same order in Copilot and in Gemini. The
+    pilot kept its own order per app."""
     import random
 
+    if platform not in PLATFORMS:
+        raise ValueError(f"platform must be one of {PLATFORMS}, not {platform!r}")
     items = sorted(items_for(day))
-    random.Random(f"{SHEET_SEED}:{day}:{platform}:hand").shuffle(items)
+    seed = f"{SHEET_SEED}:{day}:hand" if is_wave_day(day) else f"{SHEET_SEED}:{day}:{platform}:hand"
+    random.Random(seed).shuffle(items)
     return items
 
 

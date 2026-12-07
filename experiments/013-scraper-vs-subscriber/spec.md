@@ -1,6 +1,7 @@
 # Public collection names the same brands a paying Copilot or Gemini user sees: study spec
 
-**Status:** DRAFT, not frozen. STOP 0 decisions recorded 2026-11-17 (§10). No study
+**Status:** DRAFT, not frozen. STOP 0 decisions recorded 2026-11-17 (§10). Pilot run
+2026-11-19 (§A, pilot results); STOP 1 decisions recorded 2026-12-06 (§10). No wave
 prompt has been run on any arm.
 **Frozen commit:** not yet
 **Frozen date / bootstrap seed:** not yet
@@ -97,6 +98,63 @@ answer per arm; any sign that an answer drew on the account (chat history, files
 email); and the brand overlap of each automated arm with its paid reference, to
 sanity-check the power simulation.
 
+### Pilot results (2026-11-19, one collector in San Francisco, Pacific time)
+
+From the collector's log and the kit's export checker. The automated arms did not run
+on the pilot day (nothing was booked on the study computer).
+
+- **G0: FAIL, on the usage cap.** Copilot showed "reached my daily usage limit" at
+  12:57 PT after 7 completed chats. One of those chats had taken 3 messages (a question
+  back and two replies), so the cap came at about 9 messages. The limit lifted at 16:00
+  PT and the last 3 chats ran at 18:45 to 18:50. Gemini showed no limit (20 chats that
+  day, counting a first pass redone because of a paste error, below). Time per chat was
+  short: Copilot rows 1 to 5, with the Word and Markdown export, took 8 minutes; the
+  Gemini block took 14 minutes for 10 chats. A 40-prompt Copilot block in one day is
+  not possible on this plan. This is the reason for the day structure in §10, STOP 1.
+- **G1: PASS, with three findings.** The Copilot activity CSV held all 10 chats about
+  30 minutes after the last one; 9 of 9 single-turn answers had their Markdown file,
+  and on 3 chats the collector matched the answer, its tables and its source count
+  with the screen (6/6, 5/5, 9/9 sources). Gemini: 10 of 10 chats found and parsed
+  once the chats were exported with the export button at the top right of the chat
+  window. (1) The "Export to Docs" button under an answer leaves out the prompt and the
+  chat link, so no Doc could be matched to its prompt; the top-right export keeps both.
+  (2) Gemini's export keeps one source link per site: on 2 of 3 compared chats the
+  screen showed repeated links to the same site (8 links from 4 sites; 4 from 3) and
+  the Doc kept one per site. Every site was kept. (3) Copilot row 7 (`b2b_09`) asked a
+  question back with an input card. The CSV records that turn as an empty answer and
+  Word export hangs on it. On Jim's instruction the collector answered (first option
+  each time: "Workday", then "Payroll only") and the final answer exported normally;
+  the checker read the replies as separate chats. Gemini printed "Parts of your
+  response may only be available in Gemini" on 6 of 10 exports; the 3 compared chats
+  lost nothing (no images on screen).
+- **G2: not run on the pilot day; run on 2026-12-06 (§10, STOP 1, item 8).** Both
+  arms on the pilot's 10 prompts, from the committed harness, location San Francisco.
+  `gm_free`: 10 of 10 on the first submission: **PASS.** `cp_search`: 7 of 10 usable on
+  the first attempt and 10 of 10 on the second: **FAIL** on the first-attempt mark (9
+  of 10), PASS on the 3-attempt mark. The 3 failures were SerpApi's own 90-second
+  ceiling ("We couldn't get valid results for this search", HTTP 503); usable answers
+  took 26 to 82 seconds, against 17 to 38 in the November smoke test. Failed searches
+  were not billed. The same-day retries in the wave procedure recover them, so the arm
+  stays as it is; its first-attempt rate and latency are reported as descriptive
+  results (§4). Not started at booked times: that part of G2 is first exercised on
+  `w1d1`.
+- **The free Gemini scraper now reports the paid model.** All 10 `gm_free` answers on
+  2026-12-06 reported "4 Hydrogen", the label the paid Workspace app showed at the
+  pilot. In November it reported "3.5 Flash-Lite" (§A0). See the mechanistic prior
+  (§1).
+- **G3: PASS.** Copilot: Chat, mode label "Auto". Gemini: "4 Hydrogen", Thinking off.
+  No change seen during either block. These labels go into the freeze record.
+- **G4: deferred to wave 1.** The pilot's hand exports were not ingested on the study
+  computer, so the lexicon pass did not run. The lexicon protocol (§5) runs the same
+  2% check on wave 1 before any confirmatory metric, so G4 changes nothing at the
+  freeze.
+- **Protocol slips, none in the analysis.** The collector first pasted the Copilot
+  block's prompt order into the Gemini chats (both blocks held the same 10 prompts in
+  different orders); all 10 were redone in the right order and only the redone chats
+  were exported. The first-pass Docs were deleted, against the protocol. The Gemini
+  block started 45 minutes after its booked time while Jim answered the questions
+  above.
+
 ## 0. One-paragraph summary
 
 AI visibility tools collect Copilot and Gemini answers from public routes: a scraper
@@ -106,14 +164,16 @@ defaults to a larger model than the free tier. We test whether the public routes
 name the same brands a paying user sees. For Copilot the public route is Bing's
 Copilot Search page, scraped through SerpApi, because no scraper reaches Copilot chat.
 For Gemini it is DataForSEO's scraper of the free Gemini app. 40 synthetic B2B
-software prompts from 009 run on 3 non-consecutive days. One person collects the paid answers by hand on dedicated
+software prompts from 009 run in 3 waves. Copilot's paid plan answers about 8 chats a
+day, so each wave is spread over 5 collection days of 8 prompts, and each prompt is
+asked on the same day by every arm. One person collects the paid answers by hand on dedicated
 accounts with personalization off. Each public route is compared against how much the
 paid surface varies from day to day on its own.
 
 ## 1. The claim we can and cannot make
 
 **What this design measures:** for 40 synthetic B2B software buying prompts with no
-location in them, on three days, from one collector in one U.S. city on one account
+location in them, each asked in three waves about a week apart, from one collector in one U.S. city on one account
 per platform: how closely the brands named by each public route match the brands a
 paying subscriber is shown, relative to how closely the paid surface matches itself
 across days.
@@ -151,11 +211,14 @@ Chat writes longer answers, may run several searches and may use a different mod
 We expect brand overlap below Copilot chat's own day-to-day floor, possibly by more
 than the band. The size of that gap is the finding.
 
-**Gemini.** The free app and the Workspace app share Google's search backend but run
-different default models (Flash-Lite against 4 Hydrogen, if the pilot confirms it) and
-may carry different system instructions. 004 found the API on the same model as the
-free app 0.10 from it in its pilot. Here the model differs, so we expect a gap. This
-design cannot say whether the model or the instructions cause it.
+**Gemini.** The free app and the Workspace app share Google's search backend. At the
+draft they ran different default models (Flash-Lite against 4 Hydrogen); by 2026-12-06
+the free scraper reported "4 Hydrogen" too (§A, pilot results), so both sides may now
+run the same model, with possibly different system instructions and account context.
+004 found the API on the same model as the free app 0.10 from it in its pilot, so a
+gap near the band is still plausible. `gm_free`'s reported model is kept per answer
+(R8). If it changes during the waves, this design cannot say whether the model or the
+instructions cause a gap.
 
 ## Arms, allocation and wave procedure
 
@@ -182,33 +245,58 @@ the keys and the raw data. The collector's kit (day pages, logs, export checker)
 built from this repository (`harness/e013.py kit`), and exports reach the study
 computer through a shared Google Drive folder.
 
-**Wave procedure.** One wave per day, on three days with no two consecutive, all
-within 14 days of wave 1. Each wave's first block starts between 10:00 and 14:00 ET
-so time of day is similar. One collector, one browser profile used only for this
-study, one network location, no VPN.
+**Wave procedure.** Three waves. A wave is 5 collection days (`w1d1` to `w1d5`, and
+so on), one per date. Each day holds 8 prompts, and day slot *s* holds the same 8
+prompts in every wave, so each prompt is asked once per wave and every arm asks it on
+the same date. The slots are fixed by rule from the sheet seed, before any wave data
+(`harness/exp013.py`): the 20 categories are shuffled; category *i*'s shortlist prompt
+goes to slot *i* mod 5 and its evaluate prompt to slot (*i* + *k*) mod 5, with *k*
+drawn from 1 to 4 (it came out 3). Each slot therefore holds 4 shortlist and 4
+evaluate prompts from 8 different categories:
 
-1. A wave is two hand blocks on the same day: 40 Copilot chats and 40 Gemini chats.
-   Block order alternates by wave (wave 1 Copilot first, wave 2 Gemini first, wave 3
-   Copilot first). Prompt order within a block is drawn from the sheet seed per wave
-   and platform (`harness/exp013.py`). The collector books each block's start time in
-   advance (`e013.py schedule`).
+| Slot | Prompts (`b2b_`) |
+|---|---|
+| d1 | 02, 03, 05, 07, 12, 18, 30, 39 |
+| d2 | 09, 14, 20, 21, 24, 25, 27, 34 |
+| d3 | 01, 11, 16, 17, 29, 32, 36, 38 |
+| d4 | 04, 06, 08, 13, 19, 23, 33, 40 |
+| d5 | 10, 15, 22, 26, 28, 31, 35, 37 |
+
+Booking rules (checked by `e013.py schedule`): one wave day per date; a slot's waves
+come in order and 5 to 14 calendar days apart (the plan is the same weekday in three
+consecutive weeks, so every prompt's waves are 7 days apart); all 15 days within 42
+days of `w1d1`. Each day's first block starts between 09:00 and 15:00 in the
+collector's time zone, so time of day is similar. One collector, one browser profile
+used only for this study, one network location, no VPN.
+
+1. A collection day is two hand blocks on the same date: 8 Copilot chats and 8 Gemini
+   chats, about an hour in all. Both blocks use the same 8 prompts in the same order,
+   drawn from the sheet seed per day, so it changes from wave to wave. Block order
+   alternates: Copilot first when slot number plus wave number is even. The collector
+   books each day's block times in advance (`e013.py schedule`).
 2. At each block's booked start time, the study computer starts that platform's
-   automated arm on all of the day's prompts, in its own seeded order: `cp_search` for
-   the Copilot block, `gm_free` for the Gemini block (`e013.py tick`, run every 10
-   minutes by the scheduler). A failed or error answer is retried the same day, at most
-   3 attempts per prompt. The app's own error wording counts as no answer (004,
+   automated arm on the day's 8 prompts, in its own seeded order: `cp_search` for the
+   Copilot block, `gm_free` for the Gemini block (`e013.py tick`, run every 10 minutes
+   by the scheduler). A failed or error answer is retried the same day, at most 3
+   attempts per prompt. The app's own error wording counts as no answer (004,
    deviation 7). Nothing is submitted on a date other than the booked one.
-3. The collector works the block's page under `harness/collection_protocol.md`: a new
+3. The collector works the day's page under `harness/collection_protocol.md`: a new
    chat per prompt, paste the prompt unchanged from the page's copy button, wait for
-   the finished answer, do nothing else with it. Each answer is exported as it
-   finishes: Gemini's to a Google Doc; Copilot's to Word, then downloaded from Word as
-   Markdown. Copilot's activity CSV is downloaded once, after the block.
+   the finished answer, do nothing else with it. If the app asks a question back
+   instead of answering, the collector pastes one fixed reply from the page, "No
+   preference. Please give me your recommendations.", at most twice, and the chat's
+   final answer is the one recorded (§2, Audit A). Each answer is exported as it
+   finishes: Copilot's to Word, then downloaded from Word as Markdown; Gemini's whole
+   chat with the export button at the top right of the chat window, to a Google Doc.
+   Copilot's activity CSV is downloaded once, after the Copilot block.
 4. Same-day check: the collector's session runs the kit's export checker after each
-   block. Each hand arm must reach 40 of 40, with each user message equal to its
-   prompt. A chat that went wrong is redone the same day in a new chat. Hand chats
-   still missing at the end of the day are collected the next day and logged as a
-   deviation. An automated arm missing more than 4 answers after retries reruns its
-   missing prompts the next day, logged.
+   block. Each hand arm must reach 8 of 8, with each first user message equal to its
+   prompt. A chat that went wrong is redone the same day in a new chat. If Copilot
+   shows its daily usage limit, the collector waits until the time it gives and
+   finishes the day's rows that day. Hand chats still missing at the end of the day are
+   collected the next day, flagged `makeup` and paired with the automated answers of
+   their booked day; R7 drops them. An automated arm missing more than 1 of a day's 8
+   answers after retries reruns its missing prompts the next day, logged.
 5. Ingest on the study computer (`e013.py ingest`) from the files in the shared folder,
    with the same parser as the checker.
 6. Labels: `gm_free` keeps whatever model DataForSEO reports, as a user would get it;
@@ -221,8 +309,17 @@ study, one network location, no VPN.
 - **Audit A: usable answers.** Per arm x wave: errors, timeouts, empty answers, sign-in
   or cap pages, answers under 300 characters, refusals, replies that only ask a question
   back, truncated answers (ends mid-sentence or under half the reference's length for
-  the same prompt and wave). Clarifying-question replies are scored on the first reply
-  (009, deviation 1). Answers with zero extracted brands are reported but stay usable.
+  the same prompt and wave). **Questions back.** When a hand chat asks a question
+  instead of answering, the collector sends the fixed reply ("No preference. Please
+  give me your recommendations.") up to twice, and the chat's final answer is scored;
+  the chat is flagged `asked_back` and R7 drops it. A chat still asking after two
+  replies is a reply that only asks a question back. This departs from 009's rule
+  (deviation 1 there: score the first reply) for two reasons found in the pilot:
+  Copilot asks with an input card that its export records as an empty answer and that
+  cannot be exported to Word, so a first reply cannot be scored; and a fixed reply
+  that states no preference adds no requirement the automated arms did not get, where
+  choosing among offered options would. The automated arms take one turn, as before.
+  Answers with zero extracted brands are reported but stay usable.
 - **Audit B: what the labels mean.** "Brand named" = lexicon alias match in the answer
   text for the prompt's category, after removing a labeled sources block and app
   markup (follow-up chips, as in 004; Copilot's citation markers in the CSV and
@@ -231,7 +328,9 @@ study, one network location, no VPN.
   the Gemini export's sources list; the source links in each Copilot answer's Markdown
   file;
   SerpApi's `references`; DataForSEO's `sources`. These capture related but not
-  identical things, so domain results are descriptive.
+  identical things, so domain results are descriptive. Gemini's export keeps one link
+  per site (pilot, G1), so sources are counted and compared as distinct registered
+  domains in every arm, never as links.
 - **Audit C: independence.** 40 prompts, 2 per category. Inference is a prompt-level
   cluster bootstrap; R5 resamples categories.
 - **Audit D: extraction validity** (signed by Jim Wrubel). A 30-answer random spot
@@ -247,7 +346,8 @@ One row per answer (prompt x arm x wave).
 |---|---|---|---|---|
 | item_id, category, intent | str | 009 prompts | yes | |
 | prompt text | str | 009 | yes (already public) | synthetic |
-| arm, platform, wave, run_date | str/int | sheets / ledgers | yes | |
+| arm, platform, wave, day, run_date | str/int | sheets / ledgers | yes | day = `w1d1` … `w3d5` |
+| asked_back, makeup, substitute | bool | exports / collector log | yes | R7 flags |
 | answer text | str | export / vendor | **never** | data/raw only |
 | brands (ordered) | str[] | lexicon | yes (public facts) | |
 | sources | str[] | export / vendor | derived only | domains publish |
@@ -266,8 +366,9 @@ registered-domain heuristic as in 009. All from `aeo_research.overlap`.
 ## 4. Pre-registered hypotheses
 
 Pair conditions, per platform: **within:paid** = same prompt, the platform's paid arm,
-different waves (3 pairs per prompt). **cross:arm|paid** = same prompt, same wave, the
-arm against the paid arm (3 pairs per prompt). Gap = mean(within:paid) -
+different waves (3 pairs per prompt, 5 to 14 days apart). **cross:arm|paid** = same
+prompt, same wave and so the same date, the arm against the paid arm (3 pairs per
+prompt). Gap = mean(within:paid) -
 mean(cross:arm|paid). Positive means the arm is further from the paid surface than the
 paid surface is from itself on another day.
 
@@ -320,9 +421,12 @@ per-prompt spread of the cross-arm overlap comes from the pilot. Planted true ga
 0, 0.025, 0.05, 0.075, 0.10 and 0.125, 1,000 studies x 1,000 draws. The panel is fixed
 at 009's 40 prompts, so the table informs the write-up; it does not change the design.
 
-**A known limit of the interval.** The bootstrap resamples prompts and treats the 3
-days as fixed, as in 009, 011 and 004. Day-to-day noise shared by all prompts is not
-in the interval. R3 (each wave dropped in turn) is reported next to every H1 verdict.
+**A known limit of the interval.** The bootstrap resamples prompts and treats the
+collection days as fixed, as in 009, 011 and 004. Day-to-day noise shared by the 8
+prompts of a day is not in the interval. Spreading a wave over 5 days makes that
+noise smaller than in a one-day wave (15 days, each shared by 8 prompts, instead of 3
+shared by all 40), but does not remove it. R3 (each wave dropped in turn) is reported
+next to every H1 verdict.
 
 **Lexicon protocol.** 013 is the first study on the shared lexicon
 (`experiments/000-shared-lexicon/`): release r1 is 004's frozen v1 (sha256
@@ -361,14 +465,16 @@ against the same 2% limit before the model runs.
   prompt. The sheets have a copy button, and ingest requires each user message to equal
   its prompt after whitespace and Markdown-escape normalization. A mismatch caught the
   same day is redone; otherwise it is excluded and logged.
-- **Time skew.** A hand block takes about an hour (Copilot's, with an export per
-  answer, up to an hour and a half); its automated arms start when the block starts
-  and finish sooner. Pairs are same-day, not same-minute, as in 009 and
+- **Time skew.** A hand block of 8 chats takes 15 to 30 minutes (longer if Copilot's
+  limit interrupts it); its automated arms start when the block starts and finish
+  sooner. Pairs are same-day, not same-minute, as in 009 and
   011.
 - **Exports.** The Copilot export is all-or-nothing, so the account is dedicated and
   ingest selects chats by date and prompt. It has no chat id and no source links:
-  chats are rebuilt from its rows by chat name and time order, so a prompt asked inside
-  another chat with the same name cannot be told apart (the checker names rows that
+  chats are rebuilt from its rows by chat name and time order (a user message that is
+  not a study prompt, in the same chat within 12 hours, is a reply to a question
+  back, not a new chat), so a prompt asked inside another chat with the same name
+  cannot be told apart (the checker names rows that
   share a chat name, for the collector to check on screen); and each answer's sources
   come from its own Markdown file, joined by answer text, never by file name. The Gemini export passes through Google Docs;
   brands are matched on plain text, and G1 checks that nothing is lost.
@@ -379,8 +485,17 @@ against the same 2% limit before the model runs.
   `no_cache=true`.
 - **Public share pages.** Both apps can create a public link to a chat. The protocol
   never uses it.
-- **One collector.** The same person collects both paid arms in every wave. A new
-  collector partway through would be a deviation.
+- **One collector.** The same person collects both paid arms in every wave. If they
+  cannot do a day, the day moves within the booking rules. Only if it cannot move does
+  someone else collect it, on the same accounts, with the same settings; that day is
+  logged as a deviation and its chats are flagged `substitute`, which R7 drops.
+- **Copilot's usage limit.** The paid plan stops after about 9 messages and gives a
+  time to continue (pilot, G0). A day holds 8 prompts, so one question back fits; two
+  may not. The collector waits for the given time and finishes the day; the account,
+  browser and profile never change to get round the limit.
+- **Two Gemini export buttons.** "Export to Docs" under an answer leaves out the prompt
+  and the chat link. The study uses the export button at the top right of the chat
+  window, which exports the whole chat, including any question back and its reply.
 
 ## 7. Robustness checks
 
@@ -394,7 +509,8 @@ against the same 2% limit before the model runs.
 7. R5: category-level cluster bootstrap.
 8. R6: missing counted as failure. Prompt-waves with no usable `cp_search` answer scored
    as an empty brand set (Jaccard 0).
-9. R7: exclude hand chats flagged in the collector's notes.
+9. R7: exclude hand chats flagged in the collector's notes, and chats flagged
+   `asked_back`, `makeup` or `substitute`, with their same-day automated pairs.
 10. R8: exclude `gm_free` answers whose reported model differs from the modal model, and
     `gm_paid` chats whose label differs from the freeze record.
 
@@ -408,13 +524,18 @@ against the same 2% limit before the model runs.
 3. Smoke test of each automated arm on a non-study prompt.
 4. Handoff: the collector's kit and its Cowork guide (`harness/cowork_guide.md`); the
    study computer's runbook (`harness/study_runbook.md`).
-5. Pilot (§A); `pipeline/pilot_report.py` writes `results/pilot_report.md`.
-6. **STOP 1: pilot review.** G0 to G4, the labels, the power table.
-7. Analysis pipeline, built and dry-run on synthetic data before the freeze: planted
+5. Pilot (§A). Its results are recorded in §A from the collector's log and the export
+   checker, in place of `pipeline/pilot_report.py` (§10, STOP 1).
+6. **STOP 1: pilot review.** G0 to G4, the labels. The power table moves to step 8.
+7. Freeze (two commits), record the hash and seed. Push with Jim's OK. The freeze fixes
+   §4, §5, the arm table, the day slots and the collection harness.
+8. Analysis pipeline and power table, built and dry-run on synthetic data while the
+   waves run, and committed before any confirmatory metric is computed: planted
    equivalent and divergent arms are recovered, and `03_model.py` exits non-zero when
-   H_pos fails.
-8. Freeze (two commits), record the hash and seed. Push with Jim's OK.
-9. Wave 1. Lexicon check; **STOP 2** if it needs extending. Collection does not wait.
+   H_pos fails. Its commit hash is recorded here; any departure from §4, §5 or §7 is a
+   deviation.
+9. Wave 1 (5 days). Lexicon check; **STOP 2** if it needs extending. Collection does
+   not wait.
 10. Waves 2 and 3.
 11. Audit D (signed), model, robustness suite.
 12. **STOP 3: results review.**
@@ -453,6 +574,46 @@ against the same 2% limit before the model runs.
    each answer is also exported to Word and downloaded as Markdown for its source
    links (A0, G1). The Markdown files and Gemini's zip share the day's folder; the
    checker tells them apart by content.
+
+### STOP 1 decisions (2026-12-06, Jim Wrubel)
+
+Taken after the pilot and before the freeze, so they are design, not deviations.
+Jim's instruction was to choose whatever costs the study least, accepting reordering;
+the choices below are recorded with their reasons.
+
+1. **Waves over five days.** Copilot's usage cap (pilot, G0) allows about 8 prompts a
+   day. Each wave becomes 5 collection days of 8 prompts, and each prompt keeps a fixed
+   day slot in every wave (wave procedure). Fixed slots give every prompt the same gap
+   between waves (planned 7 days), so the paid floor is measured at one spacing for
+   all prompts; reshuffling the slots per wave would mix gaps of 1 to 13 days into it.
+   Stratifying the slots by intent and category keeps any single day's noise off a
+   whole category. Consecutive collection days are allowed (Jim, at the pilot); the
+   old rule against consecutive days now applies to each prompt, whose waves are 5 to
+   14 days apart.
+2. **One prompt order per day, both apps.** The pilot's different orders per platform
+   led to a paste error. Both blocks now share the order, drawn per day. Each platform
+   is compared only with its own automated arm, so a shared order cannot bias a gap.
+3. **Questions back** get one fixed reply, at most twice, and the final answer is
+   scored and flagged (§2, Audit A). The pilot's answer to row 7 (picking offered
+   options) is not the rule for the waves.
+4. **Gemini export** uses the export button at the top right of the chat window (§6).
+   Sources are compared as distinct domains (§2, Audit B).
+5. **Location and time window.** The collector is in San Francisco: `cp_search` uses
+   SerpApi location `San Francisco,California,United States`. Each day's first block
+   starts 09:00 to 15:00 Pacific, replacing the 10:00 to 14:00 Eastern window.
+6. **Freeze record labels** (G3): Copilot Chat, mode "Auto"; Gemini "4 Hydrogen",
+   Thinking off.
+7. **Analysis code after the freeze.** The freeze fixes the hypotheses, decision
+   rules, arms, day slots and collection harness. The analysis pipeline and power
+   table are built during the waves, without computing any confirmatory metric, and
+   committed before one is (§8, step 8). The pilot's written results in §A replace
+   `pilot_report.py`. This starts the waves without a further delay; the decision
+   rules the code must follow are already fixed in §4, §5 and §7.
+8. **G2 before the freeze.** The automated arms did not run on the pilot day. Both run
+   once on the pilot's 10 prompts on the study computer before the freeze: at least 9
+   of 10 usable on the first attempt and 10 of 10 within 3 for `cp_search`, 10 of 10
+   within 3 submissions for `gm_free`. Their pairing with the hand chats, 17 or more
+   days apart, is not interpreted.
 
 ## Deviations from the frozen spec
 

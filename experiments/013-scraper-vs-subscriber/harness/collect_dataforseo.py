@@ -10,7 +10,7 @@ Ledger ``raw/ledger_gm_free.jsonl``, written through ``aeo_research.dataforseo.L
 with 004's record shape (``task_id, tag, wave, item_id, intent, platform, arm,
 keyword_sha256, status, submitted_at, cost``; on collection ``collected_at, model,
 result_path``), so ``scripts/llm_scraper.py status --ledger ...`` reads it. ``wave`` is
-the day name (``pilot``, ``w1`` ...). Raw results: ``raw/responses/gm_free/<day>/<task_id>.json``.
+the day name (``pilot``, ``w1d1`` ...; ``exp013.day_wave_slot`` gives its wave). Raw results: ``raw/responses/gm_free/<day>/<task_id>.json``.
 
 HARD RULE: results are collected by ``task_get`` on our own stored task ids only. Never
 ``tasks_ready``: it is account-wide and shared with a production poller.
