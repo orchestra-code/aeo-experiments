@@ -512,3 +512,57 @@ them, and `pipeline/check_synthetic.sh` verifies them on planted worlds.
      Audit D check, with the same 0.90 thresholds.
    The automatic labels the robustness check compares against use the fixed rule. No
    hypothesis or decision rule changes.
+4. **Vendor redefined: a company whose own site markets a product for the category's job** (Jim,
+   2026-12-08, before any metric). §2 defined a vendor as "a company named as a brand in
+   answers in the same category". Draws 2 and 3 of Audit D showed that definition cannot be
+   checked blind: a labeler can only apply it by seeing which brands the answers named,
+   which is the information the map itself uses, and in both draws the person's blind
+   labels instead followed whether the site's company sells a competing product (draw 3:
+   precision 0.96, recall 0.76 against the "named" map, with every missed vendor a
+   competitor the answers never offered). The new definition is also closer to the
+   construct: a competitor's own content is not an independent source whether or not an
+   answer names it.
+   - *Definition*: vendor = the company's own site (or a regional or alternate domain)
+     when that site markets a product or module for the category's job, named by the
+     answers or not. Modules of large platforms and add-ons that run inside another product
+     count when they are marketed for the job; a brand's own store counts. Publishers,
+     review and comparison sites, multi-brand retailers (house brands included), government,
+     standards bodies, consultancies, generic hosts, and companies marketing a different job
+     are third party.
+   - *Map*: two reviewers relabeled every pair outside draws 1 and 2 under this definition
+     (categories split between them, calibrated on the person's draw 1 and 2 labels),
+     without access to any blind sheet; a third pass checked every pair left in a generic
+     "publisher" bucket against its homepage title and description. The person's labels
+     from draws 1 and 2 join the map (one draw-2 slip, a review site, corrected by the
+     person); the seven draw-1 labels adjusted toward the earlier rule are reverted.
+   - *Audit D*: draw 3 was labeled against the option list, a rule since replaced, and is
+     reported but neither scored as the check nor added to the map (scored against the
+     relabeled map: precision 0.82, recall 0.79). Draw 4 (seed 20261106; pairs in none of
+     draws 1 to 3, and leaving out every domain whose map label the person saw during the
+     audit) is labeled under the final definition by the same method (domain, example URLs,
+     homepage) and is the Audit D check, with the same 0.90 thresholds.
+   - *Robustness*: every confirmatory metric that uses vendor or third-party sets is
+     repeated with the earlier "named" labels (`vendor_named` in the signed map).
+   - *Exploratory, not pre-registered*: competitors whose own content is cited in a
+     category's answers while the company is never presented as an option there
+     ("cited, never recommended"): how many there are, their share of cited vendor
+     domains, and how that differs by platform. Reported as description, with no test.
+5. **Audit D design problem: the blind check as specified could not work** (Jim,
+   2026-12-08). Recorded here and in the dataset documentation; not part of the article
+   or blog post (Jim). §2 asked a person to label 100 held-back domains blind and required
+   precision and recall of 0.90. That design had no workable definition a blind labeler
+   could apply: "named as a brand in answers" needs the answers, and showing the labeler
+   the named brands tells them what the map uses. Four draws were made while the
+   definition was being fixed (raw results: 0.60 / 0.86, 0.95 / 0.75, 0.82 / 0.79, and,
+   under the final definition, 0.94 / 0.86). In draw 4, one disagreement was a map error
+   (fixed afterwards; the recorded score is the raw one) and six were boundary calls on
+   adjacent jobs, in both directions. Recall stayed below 0.90, and further draws would
+   mostly test sampling luck at about 35 vendors per draw, so the draws stop here.
+   - *Gate replaced*: instead of the 0.90 gate, every confirmatory result that uses vendor
+     or third-party sets is computed under three label sets carried in
+     `domain_map_signed.csv`: `vendor` (main), `vendor_broad` (adjacent-job tools also
+     counted as vendors) and `vendor_named` (the original "named in answers" rule). Vendor
+     shares of all cited and retrieved appearances: 33% main, 38% broad, 29% named. A
+     conclusion is reported as holding only if it holds under all three; otherwise the
+     disagreement is reported. The analysis code's Audit D gate is changed to read this
+     rule (owed with the three-set analysis code, before any confirmatory run).

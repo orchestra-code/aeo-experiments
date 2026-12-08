@@ -46,10 +46,11 @@ import answers12 as a12  # noqa: E402
 import common12 as c  # noqa: E402
 
 N_HELDOUT = 100
-DRAW_SEEDS = {1: c.STUDY_SEED, 2: c.STUDY_SEED + 1, 3: c.STUDY_SEED + 2}
+DRAW_SEEDS = {1: c.STUDY_SEED, 2: c.STUDY_SEED + 1, 3: c.STUDY_SEED + 2, 4: c.STUDY_SEED + 3}
 #: Draws whose labels join the map. Draw 2's do not: 11 of its labels followed a broader
 #: reading of "vendor" (any competing product, named or not) that the sheet invited.
-FOLDED_DRAWS = {1}
+FOLDED_DRAWS = {1, 2}  # draw 2 joined once the definition matched the labeler's (deviation 4);
+#: draw 3 never joins: it was labeled against the option list, a rule since replaced
 #: From draw 3 the sheet comes with each category's option list (the definition's input,
 #: not the map's output): brands the judge placed as options, with answer counts.
 OPTIONS = c.DATA / "audit_d_category_options.csv"
@@ -68,6 +69,14 @@ REVIEWED = c.DATA / "audit_d_reviewed.csv"
 #: A person's own later decisions that bring an earlier blind label to the rule (the
 #: blind sheets stay as labeled); these win over everything.
 ADJUDICATED = c.DATA / "audit_d_adjudicated.csv"
+#: Deviation 4 (Jim, 2026-12-08): vendor = the site of a company whose product competes in
+#: the category, named by the answers or not. Labels from the relabel pass (two reviewers,
+#: categories split, neither saw any blind sheet). The earlier "named in the answers"
+#: label is kept per pair as ``vendor_named`` for the robustness check.
+ADJUDICATED_NAMED = c.DATA / "audit_d_adjudicated_named_rule.csv"
+COMPETE_LABELS = [c.DATA / "compete2_labels_a.csv", c.DATA / "compete2_labels_b.csv"]
+#: Domains whose map label the labeler saw in conversation; kept out of draw 4.
+NAMED_IN_CHAT = c.DATA / "audit_d_named_in_chat.txt"
 
 
 def heldout_path(n: int) -> Path:
@@ -119,9 +128,39 @@ def human_labels(below: int) -> dict[tuple[str, str], int]:
 
 
 def final_labels(dmap: list[dict], draw: int) -> list[dict]:
-    """Attach ``final`` and ``why``; the first match wins:
+    """Deviation 4 labels: adjudication, then a person's folded blind labels, then the
+    relabel pass; ``named`` keeps the earlier definition's label (``named_labels``)."""
+    named_labels(dmap, draw)
+    adj = ({(r["category"], r["domain"]): (int(r["vendor"]), r["reason"])
+            for r in c.read_csv(ADJUDICATED)} if ADJUDICATED.exists() else {})
+    hum = human_labels(draw)
+    comp = {}
+    for f in COMPETE_LABELS:
+        if f.exists():
+            comp.update({(r["category"], r["domain"]): (int(r["vendor"]), r["reason"])
+                         for r in c.read_csv(f)})
+    missing = []
+    for r in dmap:
+        key = (r["category"], r["domain"])
+        if key in adj:
+            r["final"], r["why"] = adj[key][0], f"adjudicated: {adj[key][1]}"
+        elif key in hum:
+            r["final"], r["why"] = hum[key], "person, earlier blind draw"
+        elif key in comp:
+            r["final"], r["why"] = comp[key][0], f"relabel: {comp[key][1]}"
+        else:
+            missing.append(key)
+            r["final"], r["why"] = r["named"], "named rule (not relabeled)"
+    if comp and missing:
+        print(f"WARNING: {len(missing)} pairs have no relabel-pass label, e.g. {missing[:3]}")
+    return dmap
 
-    0. a person's adjudication (``audit_d_adjudicated.csv``);
+
+def named_labels(dmap: list[dict], draw: int) -> list[dict]:
+    """The earlier definition ("named in the answers"): attach ``named`` and ``why_named``;
+    the first match wins:
+
+    0. a person's adjudication under that rule (``audit_d_adjudicated_named_rule.csv``);
     1. a person's blind label from an earlier draw;
     2. a correction (category, then ``*``);
     3. the correction pass's locked label (``audit_d_reviewed.csv``);
@@ -129,27 +168,27 @@ def final_labels(dmap: list[dict], draw: int) -> list[dict]:
        matched key is the whole domain) and the panel lexicon has no such name;
     5. the map's label (automatic rule plus the global ``domain_overrides.csv``).
     """
-    lex, corr, hum = lexicon_keys(), corrections(), human_labels(draw)
+    lex, corr, hum = lexicon_keys(), corrections(), human_labels(min(draw, 2))
     rev = ({(r["category"], r["domain"]): int(r["vendor"]) for r in c.read_csv(REVIEWED)}
            if REVIEWED.exists() else {})
     adj = ({(r["category"], r["domain"]): (int(r["vendor"]), r["reason"])
-            for r in c.read_csv(ADJUDICATED)} if ADJUDICATED.exists() else {})
+            for r in c.read_csv(ADJUDICATED_NAMED)} if ADJUDICATED_NAMED.exists() else {})
     for r in dmap:
         k, key = r["matched_key"], (r["category"], r["domain"])
         hit = corr.get(key) or corr.get(("*", r["domain"]))
         if key in adj:
-            r["final"], r["why"] = adj[key][0], f"adjudicated: {adj[key][1]}"
+            r["named"], r["why_named"] = adj[key][0], f"adjudicated: {adj[key][1]}"
         elif key in hum:
-            r["final"], r["why"] = hum[key], "person, earlier blind draw"
+            r["named"], r["why_named"] = hum[key], "person, earlier blind draw"
         elif hit:
-            r["final"], r["why"] = hit[0], f"correction: {hit[1]}"
+            r["named"], r["why_named"] = hit[0], f"correction: {hit[1]}"
         elif key in rev:
-            r["final"], r["why"] = rev[key], "reviewed"
+            r["named"], r["why_named"] = rev[key], "reviewed"
         elif (r["vendor"] == "1" and not r["override"] and k
               and k == c.norm(r["domain"]) and k not in lex.get(r["category"], set())):
-            r["final"], r["why"] = 0, "R1: judge named the domain"
+            r["named"], r["why_named"] = 0, "R1: judge named the domain"
         else:
-            r["final"], r["why"] = int(r["vendor"]), "map"
+            r["named"], r["why_named"] = int(r["vendor"]), "map"
     return dmap
 
 
@@ -207,7 +246,12 @@ def cmd_sample(n: int) -> None:
     rows = a12.frame()  # rewrites the automatic map (deterministic) and needs the judge
     dmap = _map()
     earlier = drawn(n)
-    pool = [r for r in dmap if (r["category"], r["domain"]) not in earlier]
+    shown = set()
+    if n >= 4 and NAMED_IN_CHAT.exists():
+        shown = {x.strip() for x in NAMED_IN_CHAT.read_text().splitlines()
+                 if x.strip() and not x.startswith("#")}
+    pool = [r for r in dmap if (r["category"], r["domain"]) not in earlier
+            and r["domain"] not in shown]
     draw = weighted_draw(pool, N_HELDOUT, DRAW_SEEDS[n])
     urls = example_urls()
     order = sorted(draw, key=lambda r: (r["category"], r["domain"]))
@@ -252,6 +296,14 @@ def cmd_review(top: int, n: int) -> None:
           f"({shown}/{tot} appearances) -> {REVIEW.relative_to(c.REPO)}")
 
 
+def broad(r: dict) -> int:
+    """Spec Audit D design note: the "broad" label set counts a pair the relabel pass
+    called a different (adjacent) job as a vendor; a person's or adjudicated label stands."""
+    if r["why"].startswith("relabel:") and "different category" in r["why"]:
+        return 1
+    return int(r["final"])
+
+
 def cmd_score(signed_by: str, when: str, n: int) -> None:
     h = held(n)
     a12.frame()  # rebuild with the current overrides
@@ -263,9 +315,10 @@ def cmd_score(signed_by: str, when: str, n: int) -> None:
     if {(r["category"], r["domain"]) for r in labels} != h:
         raise SystemExit("blind sheet rows do not match the held-back draw")
     rows = final_labels(_map(), n)
-    c.write_csv(SIGNED, [{**r, "map_vendor": r["vendor"], "vendor": r["final"]} for r in rows],
+    c.write_csv(SIGNED, [{**r, "map_vendor": r["vendor"], "vendor_named": r["named"],
+                          "vendor_broad": broad(r), "vendor": r["final"]} for r in rows],
                 ["category", "domain", "n_cited", "n_retrieved", "auto_vendor", "matched_key",
-                 "override", "map_vendor", "vendor", "why"])
+                 "override", "map_vendor", "vendor_named", "vendor_broad", "vendor", "why"])
     dmap = {(r["category"], r["domain"]): int(r["final"]) for r in rows}
     tp = fp = fn = tn = 0
     errors = []
