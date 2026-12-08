@@ -323,7 +323,7 @@ def vendor_keys(rows: list[dict]) -> dict[str, set[str]]:
     keys: dict[str, set[str]] = defaultdict(set)
     for r in rows:
         # Only names the judge placed as options (instrument fix, Audit D 2026-12-08): a
-        # name it marks generic_mention is often a cited source ("RTINGS measured ..."),
+        # name it marks generic_mention is often a cited source ("a review site measured ..."),
         # and keying on it labeled publishers as vendors.
         keys[r["category"]].update(c.norm(b) for b in r["all_order"]
                                    if r["all_cats"].get(b) in OPTION_CATS)
