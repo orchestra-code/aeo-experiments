@@ -65,6 +65,9 @@ CORRECTIONS = c.DATA / "audit_d_corrections.csv"
 #: Every pair the correction pass judged, with its label then, locked so the
 #: automatic rule only decides pairs nobody reviewed.
 REVIEWED = c.DATA / "audit_d_reviewed.csv"
+#: A person's own later decisions that bring an earlier blind label to the rule (the
+#: blind sheets stay as labeled); these win over everything.
+ADJUDICATED = c.DATA / "audit_d_adjudicated.csv"
 
 
 def heldout_path(n: int) -> Path:
@@ -118,6 +121,7 @@ def human_labels(below: int) -> dict[tuple[str, str], int]:
 def final_labels(dmap: list[dict], draw: int) -> list[dict]:
     """Attach ``final`` and ``why``; the first match wins:
 
+    0. a person's adjudication (``audit_d_adjudicated.csv``);
     1. a person's blind label from an earlier draw;
     2. a correction (category, then ``*``);
     3. the correction pass's locked label (``audit_d_reviewed.csv``);
@@ -128,10 +132,14 @@ def final_labels(dmap: list[dict], draw: int) -> list[dict]:
     lex, corr, hum = lexicon_keys(), corrections(), human_labels(draw)
     rev = ({(r["category"], r["domain"]): int(r["vendor"]) for r in c.read_csv(REVIEWED)}
            if REVIEWED.exists() else {})
+    adj = ({(r["category"], r["domain"]): (int(r["vendor"]), r["reason"])
+            for r in c.read_csv(ADJUDICATED)} if ADJUDICATED.exists() else {})
     for r in dmap:
         k, key = r["matched_key"], (r["category"], r["domain"])
         hit = corr.get(key) or corr.get(("*", r["domain"]))
-        if key in hum:
+        if key in adj:
+            r["final"], r["why"] = adj[key][0], f"adjudicated: {adj[key][1]}"
+        elif key in hum:
             r["final"], r["why"] = hum[key], "person, earlier blind draw"
         elif hit:
             r["final"], r["why"] = hit[0], f"correction: {hit[1]}"
