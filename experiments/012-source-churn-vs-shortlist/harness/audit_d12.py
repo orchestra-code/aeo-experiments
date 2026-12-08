@@ -1,0 +1,290 @@
+"""Audit D (spec §2): the domain map's blind check.
+
+A person labels 100 held-back, appearance-weighted (category, domain) pairs
+blind; precision and recall of the map's vendor label against those labels must
+both reach 0.90 (``pipeline/common.AUDIT_D_MIN``) before any metric is computed.
+
+Draw 1 (seed STUDY_SEED) failed on 2026-12-08 (precision 0.60, recall 0.86): the
+vendor keys took every name the judge returned, cited sources included (fixed in
+``answers12.vendor_keys``). Its labels became human labels; draw 2 (seed
+STUDY_SEED + 1, drawn from the pairs not in draw 1) is the Audit D check (spec,
+Deviations).
+
+Commands (study phase, after ``answers12.py frame``), each with ``--draw N``:
+
+  sample   Draw 100 held-back pairs (seeded, weight = cited + retrieved appearances,
+           without replacement, earlier draws excluded). Writes the draw
+           (``audit_d_heldout[_N].csv``) and the blind sheet (``audit_d_blind[_N].csv``,
+           no label shown); draw 1 also writes ``audit_d_category_brands.csv``.
+           Each draw is made once.
+  review   Every pair outside the draws, most appearances first, with the current
+           label, for the correction pass (``audit_d_corrections.csv``).
+  score    Rebuild the map (``answers12.frame``), apply ``final_labels`` into
+           ``domain_map_signed.csv``, score the draw's filled sheet and write
+           ``audit_d_signoff.json`` with the map's sha256.
+
+Vendor (spec §2): the site of a company named as a brand in answers in the same
+category. Every file here names domains and stays under ``data/raw`` (never
+committed).
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import random
+import sys
+from collections import Counter, defaultdict
+from datetime import date
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import answers12 as a12  # noqa: E402
+import common12 as c  # noqa: E402
+
+N_HELDOUT = 100
+DRAW_SEEDS = {1: c.STUDY_SEED, 2: c.STUDY_SEED + 1}
+BRANDS = c.DATA / "audit_d_category_brands.csv"
+REVIEW = c.DATA / "audit_d_review.csv"
+SIGNED = c.DATA / "domain_map_signed.csv"
+SIGNOFF = c.DATA / "audit_d_signoff.json"
+#: The correction pass (2026-12-08): ``category`` (or ``*`` for every category),
+#: ``domain``, ``vendor`` (0/1), ``reason``. Made only from the review list, which
+#: leaves drawn pairs out; a ``*`` row reaches a drawn pair only through a decision
+#: made on the domain elsewhere, never by looking at the pair.
+CORRECTIONS = c.DATA / "audit_d_corrections.csv"
+#: Every pair the correction pass judged, with its label then, locked so the
+#: automatic rule only decides pairs nobody reviewed.
+REVIEWED = c.DATA / "audit_d_reviewed.csv"
+
+
+def heldout_path(n: int) -> Path:
+    return c.DATA / ("audit_d_heldout.csv" if n == 1 else f"audit_d_heldout_{n}.csv")
+
+
+def blind_path(n: int) -> Path:
+    return c.DATA / ("audit_d_blind.csv" if n == 1 else f"audit_d_blind_{n}.csv")
+
+
+def lexicon_keys() -> dict[str, set[str]]:
+    """category -> normalized canonical names and aliases from the panel lexicon only."""
+    _, aliases, _, _ = c.lexicon_v3()
+    out: dict[str, set[str]] = defaultdict(set)
+    for (cat, canon), al in aliases.items():
+        out[cat].add(c.norm(canon))
+        out[cat].update(c.norm(x) for x in al)
+    for canon, al in c.headphone_lexicon().items():
+        out[c.CONSUMER_CATEGORY].add(c.norm(canon))
+        out[c.CONSUMER_CATEGORY].update(c.norm(x) for x in al)
+    return out
+
+
+def corrections() -> dict[tuple[str, str], tuple[int, str]]:
+    if not CORRECTIONS.exists():
+        return {}
+    return {(r["category"], r["domain"]): (int(r["vendor"]), r["reason"])
+            for r in c.read_csv(CORRECTIONS)}
+
+
+def drawn(below: int) -> set[tuple[str, str]]:
+    """Pairs in the draws numbered below ``below``."""
+    out = set()
+    for n in range(1, below):
+        if heldout_path(n).exists():
+            out |= {(r["category"], r["domain"]) for r in c.read_csv(heldout_path(n))}
+    return out
+
+
+def human_labels(below: int) -> dict[tuple[str, str], int]:
+    """A person's blind labels from the draws numbered below ``below``."""
+    out = {}
+    for n in range(1, below):
+        if blind_path(n).exists():
+            for r in c.read_csv(blind_path(n)):
+                if r["vendor"].strip() in ("0", "1"):
+                    out[(r["category"], r["domain"])] = int(r["vendor"])
+    return out
+
+
+def final_labels(dmap: list[dict], draw: int) -> list[dict]:
+    """Attach ``final`` and ``why``; the first match wins:
+
+    1. a person's blind label from an earlier draw;
+    2. a correction (category, then ``*``);
+    3. the correction pass's locked label (``audit_d_reviewed.csv``);
+    4. rule R1, applied blind to every pair: the judge named the site by its domain (the
+       matched key is the whole domain) and the panel lexicon has no such name;
+    5. the map's label (automatic rule plus the global ``domain_overrides.csv``).
+    """
+    lex, corr, hum = lexicon_keys(), corrections(), human_labels(draw)
+    rev = ({(r["category"], r["domain"]): int(r["vendor"]) for r in c.read_csv(REVIEWED)}
+           if REVIEWED.exists() else {})
+    for r in dmap:
+        k, key = r["matched_key"], (r["category"], r["domain"])
+        hit = corr.get(key) or corr.get(("*", r["domain"]))
+        if key in hum:
+            r["final"], r["why"] = hum[key], "person, earlier blind draw"
+        elif hit:
+            r["final"], r["why"] = hit[0], f"correction: {hit[1]}"
+        elif key in rev:
+            r["final"], r["why"] = rev[key], "reviewed"
+        elif (r["vendor"] == "1" and not r["override"] and k
+              and k == c.norm(r["domain"]) and k not in lex.get(r["category"], set())):
+            r["final"], r["why"] = 0, "R1: judge named the domain"
+        else:
+            r["final"], r["why"] = int(r["vendor"]), "map"
+    return dmap
+
+
+def _map() -> list[dict]:
+    if not a12.DOMAIN_MAP.exists():
+        raise SystemExit(f"no domain map at {a12.DOMAIN_MAP}; run answers12.py frame first")
+    rows = c.read_csv(a12.DOMAIN_MAP)
+    for r in rows:
+        r["appearances"] = int(r["n_cited"]) + int(r["n_retrieved"])
+    return rows
+
+
+def weighted_draw(rows: list[dict], n: int, seed: int) -> list[dict]:
+    """Efraimidis-Spirakis: key u**(1/w), the n largest; ties broken by (category, domain)."""
+    rng = random.Random(seed)
+    keyed = []
+    for r in sorted(rows, key=lambda x: (x["category"], x["domain"])):
+        w = r["appearances"]
+        keyed.append((rng.random() ** (1.0 / w) if w > 0 else 0.0, r))
+    keyed.sort(key=lambda kr: (-kr[0], kr[1]["category"], kr[1]["domain"]))
+    return [r for _, r in keyed[:n]]
+
+
+def example_urls() -> dict[tuple[str, str], list[str]]:
+    out: dict[tuple[str, str], Counter] = defaultdict(Counter)
+    for a in a12.load_all():
+        for u in list(a["cited_urls"]) + list(a["retrieved_urls"]):
+            if u:
+                out[(a["category"], c.registered_domain(u))][u] += 1
+    return {k: [u for u, _ in v.most_common(2)] for k, v in out.items()}
+
+
+def category_brands(rows: list[dict]) -> list[dict]:
+    cnt: dict[str, Counter] = defaultdict(Counter)
+    for r in rows:
+        for b in r["all_order"]:
+            cnt[r["category"]][str(b).removeprefix("x:")] += 1
+    return [{"category": cat, "brand": b, "n_answers": n}
+            for cat in sorted(cnt) for b, n in cnt[cat].most_common()]
+
+
+def cmd_sample(n: int) -> None:
+    if heldout_path(n).exists():
+        raise SystemExit(f"{heldout_path(n).name} exists: each draw is made once")
+    rows = a12.frame()  # rewrites the automatic map (deterministic) and needs the judge
+    dmap = _map()
+    earlier = drawn(n)
+    pool = [r for r in dmap if (r["category"], r["domain"]) not in earlier]
+    draw = weighted_draw(pool, N_HELDOUT, DRAW_SEEDS[n])
+    urls = example_urls()
+    order = sorted(draw, key=lambda r: (r["category"], r["domain"]))
+    c.write_csv(heldout_path(n), [{"category": r["category"], "domain": r["domain"],
+                                   "appearances": r["appearances"]} for r in order])
+    sheet = []
+    for i, r in enumerate(order, 1):
+        ex = urls.get((r["category"], r["domain"]), [])
+        sheet.append({"id": i, "category": r["category"], "domain": r["domain"],
+                      "appearances": r["appearances"],
+                      "example_url_1": ex[0] if ex else "",
+                      "example_url_2": ex[1] if len(ex) > 1 else "",
+                      "vendor": "", "note": ""})
+    c.write_csv(blind_path(n), sheet)
+    if n == 1:
+        c.write_csv(BRANDS, category_brands(rows))
+    tot = sum(r["appearances"] for r in dmap)
+    cov = sum(r["appearances"] for r in draw)
+    print(f"draw {n}: held back {len(draw)} of {len(pool)} (category, domain) pairs, "
+          f"seed {DRAW_SEEDS[n]}; they carry {cov}/{tot} appearances ({cov / tot:.0%})")
+    print(f"blind sheet -> {blind_path(n).relative_to(c.REPO)}")
+
+
+def held(n: int) -> set[tuple[str, str]]:
+    if not heldout_path(n).exists():
+        raise SystemExit(f"make draw {n} first (audit_d12.py sample --draw {n})")
+    return {(r["category"], r["domain"]) for r in c.read_csv(heldout_path(n))}
+
+
+def cmd_review(top: int, n: int) -> None:
+    h = drawn(n + 1)  # every draw so far stays out of the review list
+    rest = [r for r in final_labels(_map(), n + 1) if (r["category"], r["domain"]) not in h]
+    rest.sort(key=lambda r: (-r["appearances"], r["category"], r["domain"]))
+    c.write_csv(REVIEW, rest[:top] if top else rest,
+                ["category", "domain", "appearances", "n_cited", "n_retrieved", "auto_vendor",
+                 "matched_key", "override", "vendor", "final", "why"])
+    tot = sum(r["appearances"] for r in rest)
+    shown = sum(r["appearances"] for r in (rest[:top] if top else rest))
+    print(f"{min(top or len(rest), len(rest))} of {len(rest)} pairs outside the draws "
+          f"({shown}/{tot} appearances) -> {REVIEW.relative_to(c.REPO)}")
+
+
+def cmd_score(signed_by: str, when: str, n: int) -> None:
+    h = held(n)
+    a12.frame()  # rebuild with the current overrides
+    labels = c.read_csv(blind_path(n))
+    blank = [r["id"] for r in labels if r["vendor"].strip() not in ("0", "1")]
+    if blank:
+        raise SystemExit(f"blind sheet: {len(blank)} rows without a 0/1 vendor label: "
+                         f"{', '.join(blank[:10])}")
+    if {(r["category"], r["domain"]) for r in labels} != h:
+        raise SystemExit("blind sheet rows do not match the held-back draw")
+    rows = final_labels(_map(), n)
+    c.write_csv(SIGNED, [{**r, "map_vendor": r["vendor"], "vendor": r["final"]} for r in rows],
+                ["category", "domain", "n_cited", "n_retrieved", "auto_vendor", "matched_key",
+                 "override", "map_vendor", "vendor", "why"])
+    dmap = {(r["category"], r["domain"]): int(r["final"]) for r in rows}
+    tp = fp = fn = tn = 0
+    errors = []
+    for r in labels:
+        truth, pred = int(r["vendor"]), dmap[(r["category"], r["domain"])]
+        tp += truth and pred
+        fp += (not truth) and pred
+        fn += truth and not pred
+        tn += (not truth) and not pred
+        if truth != pred:
+            errors.append({"id": r["id"], "person": truth, "map": pred})
+    prec = tp / (tp + fp) if tp + fp else None
+    rec = tp / (tp + fn) if tp + fn else None
+    sig = {"signed_by": signed_by, "date": when, "draw": n, "seed": DRAW_SEEDS[n],
+           "n_domains": len(labels), "precision": prec, "recall": rec,
+           "tp": tp, "fp": fp, "fn": fn, "tn": tn, "disagreements": errors,
+           "domain_map_sha256": hashlib.sha256(SIGNED.read_bytes()).hexdigest(),
+           "domain_map_rows": len(dmap)}
+    SIGNOFF.write_text(json.dumps(sig, indent=1) + "\n")
+    ok = prec is not None and rec is not None and prec >= 0.90 and rec >= 0.90
+    print(f"draw {n}: precision {prec}, recall {rec} (tp {tp}, fp {fp}, fn {fn}, tn {tn}) -> "
+          f"{'PASS' if ok else 'FAIL'}; {SIGNOFF.relative_to(c.REPO)}")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    draws = sorted(DRAW_SEEDS)
+    s = sub.add_parser("sample")
+    s.add_argument("--draw", type=int, choices=draws, required=True)
+    r = sub.add_parser("review")
+    r.add_argument("--draw", type=int, choices=draws, required=True, help="latest draw made")
+    r.add_argument("--top", type=int, default=0, help="0 = every pair")
+    sc = sub.add_parser("score")
+    sc.add_argument("--draw", type=int, choices=draws, required=True)
+    sc.add_argument("--signed-by", required=True)
+    sc.add_argument("--date", default=date.today().isoformat())
+    a = ap.parse_args()
+    if c.PHASE != "study":
+        raise SystemExit("Audit D runs on the study tree: set EXP012_PHASE=study")
+    if a.cmd == "sample":
+        cmd_sample(a.draw)
+    elif a.cmd == "review":
+        cmd_review(a.top, a.draw)
+    else:
+        cmd_score(a.signed_by, a.date, a.draw)
+
+
+if __name__ == "__main__":
+    main()

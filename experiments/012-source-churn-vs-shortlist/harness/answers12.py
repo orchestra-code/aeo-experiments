@@ -311,15 +311,22 @@ def frame(require_judged: bool = True) -> list[dict]:
 # ------------------------------------------------------------------ domains
 
 PFX, SFX = ("get", "try", "use", "go"), ("hq", "app", "inc")
+#: Judge categories that make a name a brand for the vendor keys (spec §2: "named as a
+#: brand"); ``generic_mention`` is left out.
+OPTION_CATS = ("top_choice", "one_of_many", "cautioned_against")
 
 
 def vendor_keys(rows: list[dict]) -> dict[str, set[str]]:
-    """category -> brand keys (judge names, x: stripped, + the panel lexicon's aliases:
+    """category -> brand keys (judge names placed as options, x: stripped, + the panel lexicon's aliases:
     lexicon v3 for b2b, 005's headphone lexicon for the consumer category)."""
     _, aliases, _, _ = c.lexicon_v3()
     keys: dict[str, set[str]] = defaultdict(set)
     for r in rows:
-        keys[r["category"]].update(c.norm(b) for b in r["all_order"])
+        # Only names the judge placed as options (instrument fix, Audit D 2026-12-08): a
+        # name it marks generic_mention is often a cited source ("RTINGS measured ..."),
+        # and keying on it labeled publishers as vendors.
+        keys[r["category"]].update(c.norm(b) for b in r["all_order"]
+                                   if r["all_cats"].get(b) in OPTION_CATS)
     for (cat, canon), al in aliases.items():
         keys[cat].add(c.norm(canon))
         keys[cat].update(c.norm(x) for x in al)
