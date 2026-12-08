@@ -6,9 +6,12 @@ both reach 0.90 (``pipeline/common.AUDIT_D_MIN``) before any metric is computed.
 
 Draw 1 (seed STUDY_SEED) failed on 2026-12-08 (precision 0.60, recall 0.86): the
 vendor keys took every name the judge returned, cited sources included (fixed in
-``answers12.vendor_keys``). Its labels became human labels; draw 2 (seed
-STUDY_SEED + 1, drawn from the pairs not in draw 1) is the Audit D check (spec,
-Deviations).
+``answers12.vendor_keys``). Its labels became human labels (spec, Deviations).
+
+Draw 2 (seed STUDY_SEED + 1) also missed (precision 0.95, recall 0.75): its sheet showed a
+domain and two URLs, which cannot say whether the answers offered the company, so the
+labels followed a broader reading. Draw 3 (seed STUDY_SEED + 2, pairs in neither earlier
+draw) adds each category's option list to the sheet and is the Audit D check.
 
 Commands (study phase, after ``answers12.py frame``), each with ``--draw N``:
 
@@ -43,7 +46,13 @@ import answers12 as a12  # noqa: E402
 import common12 as c  # noqa: E402
 
 N_HELDOUT = 100
-DRAW_SEEDS = {1: c.STUDY_SEED, 2: c.STUDY_SEED + 1}
+DRAW_SEEDS = {1: c.STUDY_SEED, 2: c.STUDY_SEED + 1, 3: c.STUDY_SEED + 2}
+#: Draws whose labels join the map. Draw 2's do not: 11 of its labels followed a broader
+#: reading of "vendor" (any competing product, named or not) that the sheet invited.
+FOLDED_DRAWS = {1}
+#: From draw 3 the sheet comes with each category's option list (the definition's input,
+#: not the map's output): brands the judge placed as options, with answer counts.
+OPTIONS = c.DATA / "audit_d_category_options.csv"
 BRANDS = c.DATA / "audit_d_category_brands.csv"
 REVIEW = c.DATA / "audit_d_review.csv"
 SIGNED = c.DATA / "domain_map_signed.csv"
@@ -99,7 +108,7 @@ def human_labels(below: int) -> dict[tuple[str, str], int]:
     """A person's blind labels from the draws numbered below ``below``."""
     out = {}
     for n in range(1, below):
-        if blind_path(n).exists():
+        if n in FOLDED_DRAWS and blind_path(n).exists():
             for r in c.read_csv(blind_path(n)):
                 if r["vendor"].strip() in ("0", "1"):
                     out[(r["category"], r["domain"])] = int(r["vendor"])
@@ -174,6 +183,16 @@ def category_brands(rows: list[dict]) -> list[dict]:
             for cat in sorted(cnt) for b, n in cnt[cat].most_common()]
 
 
+def category_options(rows: list[dict]) -> list[dict]:
+    cnt: dict[str, Counter] = defaultdict(Counter)
+    for r in rows:
+        for b in r["all_order"]:
+            if r["all_cats"].get(b) in a12.OPTION_CATS:
+                cnt[r["category"]][str(b).removeprefix("x:")] += 1
+    return [{"category": cat, "brand": b, "n_answers_as_option": n}
+            for cat in sorted(cnt) for b, n in cnt[cat].most_common()]
+
+
 def cmd_sample(n: int) -> None:
     if heldout_path(n).exists():
         raise SystemExit(f"{heldout_path(n).name} exists: each draw is made once")
@@ -197,6 +216,8 @@ def cmd_sample(n: int) -> None:
     c.write_csv(blind_path(n), sheet)
     if n == 1:
         c.write_csv(BRANDS, category_brands(rows))
+    if n >= 3:
+        c.write_csv(OPTIONS, category_options(rows))
     tot = sum(r["appearances"] for r in dmap)
     cov = sum(r["appearances"] for r in draw)
     print(f"draw {n}: held back {len(draw)} of {len(pool)} (category, domain) pairs, "

@@ -488,17 +488,27 @@ them, and `pipeline/check_synthetic.sh` verifies them on planted worlds.
    confirmatory analysis, and may be added back as a robustness check. The driver now
    (a) stops blocking the next run when a run is still incomplete 2 hours after its time
    (retries continue, and a notification fires once), and (b) logs each late run once.
-3. **Domain map: an instrument fix and a second Audit D draw** (Jim, 2026-12-08). The first
-   blind draw (100 pairs, seed 20261103) failed: precision 0.60, recall 0.86. B2B was close
-   (0.90 / 0.88); headphones was not (0.05). The automatic rule built its vendor name list
-   from every name the judge returned, including names the judge itself marked as passing
-   mentions. In consumer answers those are mostly cited sources (review sites and
-   publishers), so their domains were labeled vendors. The spec's definition is "named as
-   a brand", so the fix keeps only names the judge placed as options (top choice, one of
-   many, cautioned against), in every category (`answers12.vendor_keys`). The correction
-   pass's labels, made without seeing either draw, were locked as reviewed labels, and the
-   first draw's human labels became part of the map; the fix changed no label outside the
-   first draw. A second blind draw (100 pairs, seed 20261104, from the pairs not in the
-   first draw, same weighting) is the Audit D check, with the same 0.90 thresholds.
-   The automatic labels the robustness check compares against now use the fixed rule.
-   No hypothesis or decision rule changes.
+3. **Domain map: an instrument fix and three Audit D draws** (Jim, 2026-12-08).
+   - *Draw 1* (100 pairs, seed 20261103) failed: precision 0.60, recall 0.86 (B2B 0.90 /
+     0.88; headphones 0.05). The automatic rule built its vendor name list from every name
+     the judge returned, including names the judge itself marked as passing mentions; in
+     consumer answers those are mostly cited sources (review sites, publishers). The fix
+     keeps only names the judge placed as options (top choice, one of many, cautioned
+     against), in every category (`answers12.vendor_keys`). The correction pass's labels,
+     made without seeing any draw, were locked; draw 1's human labels joined the map.
+   - *Draw 2* (seed 20261104, pairs not in draw 1) missed: precision 0.95, recall 0.75.
+     The sheet showed a domain and two URLs, which cannot tell a labeler whether the
+     answers offered a company, so most disagreements were small software companies the
+     answers never name, labeled vendor on a broader reading ("any competing product").
+     Draw 2's labels did not join the map.
+   - *The rule, made operational*: vendor = the company's own site (or a regional or
+     alternate domain) when the answers in that category present the company as an
+     option on any run or platform; everything else is third party. Before draw 3 was
+     labeled, the whole map was swept against each category's option list (106 labels
+     changed, in both directions); draw 1 labels that conflict with the rule stay as
+     the person decided.
+   - *Draw 3* (seed 20261105, pairs in neither earlier draw) gives the labeler each
+     category's option list (the definition's input, not the map's output) and is the
+     Audit D check, with the same 0.90 thresholds.
+   The automatic labels the robustness check compares against use the fixed rule. No
+   hypothesis or decision rule changes.
