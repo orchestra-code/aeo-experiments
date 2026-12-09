@@ -6,7 +6,9 @@ Modes (every stage takes exactly one):
 
 - confirmatory (default): the study collection under ``data/raw/study/``
   (``run_wave.py`` and the harness write it; ``EXP012_PHASE=study``). Gated: the judge pin, the signed domain map (Audit D at
-  0.90 precision and recall), the Audit G human read for Part C, and the full
+  0.90 precision and recall, or a sign-off recording that it was not reached and
+  that conclusions are bracketed across three label sets: spec deviation 5),
+  the Audit G human read for Part C, and the full
   2,000 draws, before any metric is computed.
 - ``--pilot``: the 5-prompt pilot under ``data/raw/pilot/``, read through the
   harness modules, read-only. A smoke test of the code, never a finding:
@@ -127,7 +129,19 @@ GENERAL_PANEL = "consumer"
 
 #: Frame fields that hold sets (lists on disk).
 SET_FIELDS = ("R", "R_all", "M", "M_all", "dom", "third", "vendor", "ret", "ret3", "retv",
-              "third_auto", "ret3_auto", "url", "link_domains", "docs_named")
+              "third_auto", "ret3_auto", "third_broad", "ret3_broad", "third_named",
+              "ret3_named", "url", "link_domains", "docs_named")
+
+#: Spec deviation 5 (Jim, 2026-12-08): every confirmatory result that uses vendor or
+#: third-party sets is computed under three label sets from ``domain_map_signed.csv``:
+#: ``vendor`` (main), ``vendor_broad`` (adjacent-job tools also vendors) and
+#: ``vendor_named`` (the original "named in answers" rule). Frame keys per set.
+LABEL_SETS = {
+    "main": {"third": "third", "ret3": "ret3"},
+    "broad": {"third": "third_broad", "ret3": "ret3_broad"},
+    "named": {"third": "third_named", "ret3": "ret3_named"},
+}
+LABEL_SET_COLUMNS = {"main": "vendor", "broad": "vendor_broad", "named": "vendor_named"}
 
 # ------------------------------------------------------------------ modes
 
@@ -654,8 +668,26 @@ def audit_d_signoff(raw: Path, dmap: Path) -> dict:
         probs.append("domain map changed after sign-off (sha256 mismatch)")
     if probs:
         raise SystemExit("Audit D sign-off invalid: " + "; ".join(probs))
-    s["passed"] = s["precision"] >= AUDIT_D_MIN and s["recall"] >= AUDIT_D_MIN
+    s["passed"] = audit_d_gate(s)
     return s
+
+
+def audit_d_gate(s: dict) -> bool | str:
+    """The Audit D gate (spec §2, as replaced by spec deviation 5).
+
+    ``True`` when precision and recall both reach 0.90. Otherwise ``"bracketed"``
+    (truthy: the run proceeds) when the sign-off's ``gate`` field starts with
+    "not passed" and mentions the bracket, i.e. the person recorded that the
+    0.90 gate was not reached and every vendor / third-party conclusion is
+    bracketed across the three label sets (``LABEL_SETS``). Any other failing
+    sign-off is ``False`` and stops the confirmatory run.
+    """
+    if s["precision"] >= AUDIT_D_MIN and s["recall"] >= AUDIT_D_MIN:
+        return True
+    gate = str(s.get("gate") or "").strip().lower()
+    if gate.startswith("not passed") and "bracket" in gate:
+        return "bracketed"
+    return False
 
 
 def audit_g_signoff(raw: Path) -> dict:

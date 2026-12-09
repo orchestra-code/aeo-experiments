@@ -6,7 +6,8 @@ date, reported model, Audit A flags, the shortlist ``R`` (010's
 of many), ``R_all`` (all judge names, out-of-lexicon names under ``x:``),
 the mention set ``M``, cited and retrieved registered domains split by the
 signed domain map into vendor and third party (and by the automatic labels,
-for §7.5), cited URL keys, and for Part C the target, its class, whether its
+for §7.5, and by the broad and named label sets, for the spec deviation 5
+bracket), cited URL keys, and for Part C the target, its class, whether its
 real name is shortlisted, whether the neutral label is shortlisted
 ("described", Jim 2026-12-01), the document-citation counts and the lexicon
 brands named in the supplied documents (H9). No prompt, answer or page text
@@ -85,12 +86,27 @@ def read_csv(path: Path) -> list[dict]:
         return list(csv.DictReader(f))
 
 
-def read_domain_map(path: Path) -> dict[tuple[str, str], tuple[int, int]]:
-    """(category, domain) -> (vendor, auto_vendor), the reviewed and automatic labels."""
+#: Label positions in a domain-map value (spec deviation 5 adds broad and named).
+MAIN, AUTO, BROAD, NAMED = range(4)
+
+
+def read_domain_map(path: Path) -> dict[tuple[str, str], tuple[int, int, int, int]]:
+    """(category, domain) -> (vendor, auto_vendor, vendor_broad, vendor_named).
+
+    The reviewed (main), automatic, broad and named labels. A map without the
+    ``vendor_broad`` / ``vendor_named`` columns (synthetic worlds before them, the
+    pilot's automatic map), or a blank cell, falls back to the main label.
+    """
     out = {}
     for r in read_csv(path):
         v = int(r["vendor"])
-        out[(r["category"], r["domain"])] = (v, int(r.get("auto_vendor") or v))
+
+        def col(name: str, v: int = v, r: dict = r) -> int:
+            x = (r.get(name) or "").strip()
+            return int(x) if x else v
+
+        out[(r["category"], r["domain"])] = (v, int(r.get("auto_vendor") or v),
+                                             col("vendor_broad"), col("vendor_named"))
     return out
 
 
@@ -280,7 +296,17 @@ def frame_row(rec: dict, prompt: dict, dmap: dict, partc: dict, unmapped: Counte
         if v is None:
             unmapped[rec["arm"]] += 1
             return 0
-        return v[1] if auto else v[0]
+        return v[AUTO] if auto else v[MAIN]
+
+    def lab_set(d: str, pos: int) -> int:
+        """Broad or named label (spec deviation 5); main when the map lacks it.
+
+        Not counted in ``unmapped`` (the main labels count each appearance already).
+        """
+        v = dmap.get((cat, d))
+        if v is None:
+            return 0
+        return v[pos] if len(v) > pos else v[MAIN]
 
     order, cats = rec["order"], rec["cats"]
     all_cats = rec["all_cats"]
@@ -310,6 +336,10 @@ def frame_row(rec: dict, prompt: dict, dmap: dict, partc: dict, unmapped: Counte
         "ret3": {d for d in ret if not lab(d)}, "retv": {d for d in ret if lab(d)},
         "third_auto": {d for d in cited if not lab(d, True)},
         "ret3_auto": {d for d in ret if not lab(d, True)},
+        "third_broad": {d for d in cited if not lab_set(d, BROAD)},
+        "ret3_broad": {d for d in ret if not lab_set(d, BROAD)},
+        "third_named": {d for d in cited if not lab_set(d, NAMED)},
+        "ret3_named": {d for d in ret if not lab_set(d, NAMED)},
         "url": {urlkey(u) for u in rec["cited_urls"]
                 if registered_domain(u) not in C.EXCLUDE_DOMAINS},
         "link_domains": {registered_domain(u) for u in rec.get("link_urls", [])},

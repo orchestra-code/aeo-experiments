@@ -57,7 +57,11 @@ Secondary (unadjusted 90% intervals)
            document names (lexicon v3), with interval.
 
 Generalization: H1 and retention levels on the ``consumer`` panel (no
-cross-category control: one category). Descriptives: R retention by arm and
+cross-category control: one category).
+
+Label-set bracket (spec deviation 5): H_pos (cited third party), H_pla, H1 (primary,
+Holm rerun per set), H2, H7 and consumer H1 recomputed with the broad and named
+vendor labels; ``holds_under_all_three`` per result. Descriptives: R retention by arm and
 the lead-figure contrasts (search on, search off, swapped, redacted, none, and
 ``set_a`` against the matching search-on answers, spec §6).
 """
@@ -154,7 +158,7 @@ def h1_est(rows: list[dict], n_boot: int, key_r: str = "R", key_s: str = "ret3",
     return {"r": r, "s": s, "diff": r - s, "items": len(items), "pairs": len(pairs)}
 
 
-def h_pla_est(rows: list[dict], n_boot: int) -> dict:
+def h_pla_est(rows: list[dict], n_boot: int, key_s: str = "ret3") -> dict:
     items = items_of(rows)
     half = C.placebo_halves(rows)
     p = Panel([items], n_boot=n_boot)
@@ -162,7 +166,7 @@ def h_pla_est(rows: list[dict], n_boot: int) -> dict:
     for h in ("A", "B"):
         ph = [(x, y) for x, y in pairs if half[x["item_id"]] == h]
         p.add_pairs(f"r{h}", ph, C.set_value("R"))
-        p.add_pairs(f"s{h}", ph, C.set_value("ret3"))
+        p.add_pairs(f"s{h}", ph, C.set_value(key_s))
     ga = p.est("rA") - p.est("sA")
     gb = p.est("rB") - p.est("sB")
     return {"gap_a": ga, "gap_b": gb, "diff": ga - gb}
@@ -209,15 +213,15 @@ def h6_est(rows: list[dict], n_boot: int, arm_b: str = "c_set_a_redacted",
     return out
 
 
-def h2_est(rows: list[dict], n_boot: int) -> dict:
+def h2_est(rows: list[dict], n_boot: int, key: str = "third") -> dict:
     """No-shared minus shared third-party shortlist Jaccard, mean of prompt differences."""
     items = items_of(rows)
     by_item = defaultdict(lambda: ([], []))
     for x, y in C.within_pairs(rows):
-        if not (x["third"] and y["third"] and x["R"] and y["R"]):
+        if not (x[key] and y[key] and x["R"] and y["R"]):
             continue
         j = C.jaccard(x["R"], y["R"])
-        by_item[x["item_id"]][0 if not (x["third"] & y["third"]) else 1].append(j)
+        by_item[x["item_id"]][0 if not (x[key] & y[key]) else 1].append(j)
     vals = {i: float(np.mean(ns)) - float(np.mean(sh)) for i, (ns, sh) in by_item.items()
             if ns and sh}
     p = Panel([items], n_boot=n_boot)
@@ -622,7 +626,149 @@ def run(mode, rows: list[dict], audits: dict, n_boot: int,
     rep.say("")
     d["descriptives"] = desc
     d["part_c_stopped"] = part_c_stopped
+
+    # ---------------------------------------------------------------- label-set bracket
+    d["label_bracket"] = label_bracket(rep, mode, s, elig, fam, audits, n_boot)
     return rep, (4 if part_c_stopped else 0)
+
+
+# ------------------------------------------------------------ label-set bracket
+
+VARIANTS = ("broad", "named")
+
+
+def _cell(r: dict, **extra) -> dict:
+    return {"estimate": r["estimate"], "lo": r["lo"], "hi": r["hi"], "verdict": r["verdict"],
+            **extra}
+
+
+def _h_pos_cell(hp: dict) -> dict:
+    lo, hi = hp["diff"].ci()
+    ok = bool(np.isfinite(hp["diff"].point) and hp["diff"].point >= C.H_POS_MIN and lo > 0)
+    return {"estimate": hp["diff"].point, "lo": lo, "hi": hi, "verdict": "PASS" if ok else "FAIL"}
+
+
+def label_bracket(rep: Report, mode, s: dict, elig: dict, fam: list[dict], audits: dict,
+                  n_boot: int) -> list[dict]:
+    """Spec deviation 5: every confirmatory result that uses vendor or third-party sets,
+    recomputed under the broad and named label sets with the same estimator, draws, bands
+    and decision rule. The main-label numbers are copied from the rows above (never
+    recomputed), so the main results are unchanged.
+
+    H1 (primary) gets its Holm verdict from the primary family rerun with that label set's
+    H1 estimates; H3, H5 and H6 do not use labels, but their Holm ranks depend on H1's p,
+    so their adjusted verdicts are bracketed too (``label_free_estimate``).
+    ``holds_under_all_three``: the broad and named decisions equal the main decision.
+    """
+    d = rep.data
+    out: list[dict] = []
+
+    def add(id_: str, test: str, kind: str, keyname: str | None, main: dict,
+            variants: dict[str, dict], **extra) -> None:
+        sets = {"main": main} | variants
+        out.append({"id": id_, "test": test, "kind": kind,
+                    "keys": ({v: C.LABEL_SETS[v][keyname] for v in C.LABEL_SETS}
+                             if keyname else None),
+                    **sets, **extra,
+                    "holds_under_all_three": all(x["verdict"] == main["verdict"]
+                                                 for x in sets.values())})
+
+    # controls: H_pos on cited third party, H_pla on the H1 gap
+    for h in d["h_pos"]:
+        if h["key"] != "third":
+            continue
+        arm = h["arm"]
+        add(f"H_pos_{arm}_third", f"H_pos {C.LABEL[arm]}, cited third party", "control",
+            "third", _cell({**h, "verdict": "PASS" if h["passed"] else "FAIL"}),
+            {v: _h_pos_cell(h_pos_est(s[arm], C.LABEL_SETS[v]["third"], n_boot))
+             for v in VARIANTS})
+    for h in d["h_pla"]:
+        arm = h["arm"]
+        add(f"H_pla_{arm}", f"H_pla {C.LABEL[arm]}", "eq", "ret3", _cell(h),
+            {v: _cell(row_of(f"H_pla {arm}", "eq",
+                             h_pla_est(elig[arm]["rows"], n_boot,
+                                       key_s=C.LABEL_SETS[v]["ret3"])["diff"]))
+             for v in VARIANTS})
+
+    # primary: H1 with its retrieved third-party sets; Holm rerun per label set
+    main_rows = {r["id"]: r for r in d["primary"]}
+    fam_v: dict[str, list[dict]] = {}
+    for v in VARIANTS:
+        fv = []
+        for t in fam:
+            u = {k: t[k] for k in ("test", "id", "kind", "est", "p")}
+            arm = t["id"].removeprefix("H1_")
+            if t["id"].startswith("H1_") and elig[arm]["tested"]:
+                h1 = h1_est(elig[arm]["rows"], n_boot, key_s=C.LABEL_SETS[v]["ret3"])
+                u.update({"est": h1["diff"], "p": C.p_margin(h1["diff"]), "r": h1["r"].point,
+                          "s": h1["s"].point})
+            fv.append(u)
+        fam_v[v] = C.holm(fv)
+
+    def holm_cell(t: dict) -> dict:
+        lo, hi = t["est"].ci()
+        return {"estimate": t["est"].point, "lo": lo, "hi": hi, "verdict": t["verdict"],
+                "p": t["p"], "holm_rank": t.get("holm_rank"), "lo_holm": t.get("lo_holm"),
+                "hi_holm": t.get("hi_holm"), "p_holm": t.get("p_holm")}
+
+    for k, t in enumerate(fam):
+        m = main_rows[t["id"]]
+        is_h1 = t["id"].startswith("H1_")
+        main = _cell(m, p=m["p"], holm_rank=m.get("holm_rank"), lo_holm=m.get("lo_holm"),
+                     hi_holm=m.get("hi_holm"), p_holm=m.get("p_holm"))
+        add(t["id"], t["test"] + " (Holm)", t["kind"], "ret3" if is_h1 else None, main,
+            {v: holm_cell(fam_v[v][k]) for v in VARIANTS}, primary=True,
+            label_free_estimate=not is_h1, **({"note": m["note"]} if m.get("note") else {}))
+
+    # secondary: H2 and H7 on cited third-party sets
+    sec = {r["id"]: r for r in d["secondary"]}
+    for arm in C.SOURCE_ARMS:
+        add(f"H2_{arm}", f"H2 {C.LABEL[arm]}", "eq", "third", _cell(sec[f"H2_{arm}"]),
+            {v: _cell(row_of("", "eq", h2_est(s[arm], n_boot, key=C.LABEL_SETS[v]["third"])
+                             ["diff"])) for v in VARIANTS})
+    for arm in C.SOURCE_ARMS:
+        add(f"H7_{arm}", f"H7 {C.LABEL[arm]}", "eq", "third", _cell(sec[f"H7_{arm}"]),
+            {v: _cell(row_of("", "eq", h7_est(s[arm], n_boot, key=C.LABEL_SETS[v]["third"])
+                             ["diff"], band=C.H7_BAND)) for v in VARIANTS}, band=C.H7_BAND)
+
+    # generalization: H1 on the consumer panel
+    for g in d["generalization"]:
+        arm = g["arm"]
+        e = h1_eligible(s["consumer"][arm], mode.h1_min_runs, mode.h1_min_prompts)
+        add(f"H1_consumer_{arm}", g["test"], "margin", "ret3", _cell(g),
+            {v: _cell(row_of("", "margin", h1_est(e["rows"], n_boot,
+                                                  key_s=C.LABEL_SETS[v]["ret3"])["diff"]))
+             for v in VARIANTS})
+
+    # report
+    rep.say("## Label-set bracket (spec deviation 5)")
+    rep.say("")
+    if (audits.get("D") or {}).get("passed") == "bracketed":
+        rep.say("Audit D did not reach 0.90 precision and recall. Under spec deviation 5, "
+                "conclusions that use vendor or third-party sets are bracketed across three "
+                "label sets.")
+        rep.say("")
+    rep.say("Every result above that uses vendor or third-party sets, recomputed under the "
+            "three label sets in `domain_map_signed.csv`: `vendor` (main, the numbers above), "
+            "`vendor_broad` (adjacent-job tools also vendors) and `vendor_named` (the original "
+            "\"named in answers\" rule). Same estimator, draws, bands and decision rules; "
+            "primary rows carry the Holm verdict from the family rerun under that label set "
+            "(H3, H5 and H6 use no labels; their Holm rank can move with H1's p). A conclusion "
+            "holds only if it holds under all three; otherwise the disagreement is reported.")
+    rep.say("")
+    rep.say("| Test | Main [90% CI] | Broad [90% CI] | Named [90% CI] | Holds under all three |")
+    rep.say("|---|---|---|---|---|")
+
+    def show(x: dict, kind: str) -> str:
+        v = x["verdict"] if kind == "control" else C.label_of(x["verdict"], kind)
+        return f"{C.fmt_ci(x['estimate'], x['lo'], x['hi'])}: {v}"
+
+    for b in out:
+        holds = "yes" if b["holds_under_all_three"] else "**NO: label sets disagree**"
+        rep.say(f"| {b['test']} | {show(b['main'], b['kind'])} | {show(b['broad'], b['kind'])} "
+                f"| {show(b['named'], b['kind'])} | {holds} |")
+    rep.say("")
+    return out
 
 
 # ------------------------------------------------------------ dry-run expectations
@@ -656,6 +802,11 @@ EXPECT = {
 def expect_checks(rep: Report, world: str) -> bool:
     rows = {r.get("id"): r for r in rep.data.get("primary", []) + rep.data.get("secondary", [])}
     checks = []
+    if "label_bracket" in rep.data:
+        # the synthetic maps copy the main label into vendor_broad / vendor_named
+        checks.append(("label-set bracket holds under all three (copied labels)",
+                       all(b["holds_under_all_three"] for b in rep.data["label_bracket"]),
+                       True))
     if world != "broken_join":
         checks.append(("H_pos passes", rep.data.get("h_pos_passed") is True, True))
         want_c = world != "partc_fail"
@@ -701,7 +852,8 @@ def main() -> None:
     audits = json.loads(audits_path.read_text())
     if mode.confirmatory:
         if not audits.get("gate_audit_d"):
-            probs.append("Audit D has not passed (spec §2: no metric before it does)")
+            probs.append("Audit D has not passed (spec §2: no metric before it does; spec "
+                         "deviation 5: a bracketed sign-off is accepted)")
         if a.n_boot != C.N_BOOT:
             probs.append(f"the confirmatory run uses the full {C.N_BOOT} draws")
     if probs:

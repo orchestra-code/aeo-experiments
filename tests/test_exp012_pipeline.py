@@ -238,3 +238,129 @@ def test_synthetic_worlds_use_codes_only():
     data = S12.generate(S12.World("t", n_b2b=4, n_consumer=0, n_c=2, runs_a=2, runs_c=2))
     names = {b for r in data["records"] for b in r["order"]}
     assert names and all(n[:3] in ("cat", "h3-", "h3b", "mod", "set", "non") for n in names)
+
+
+# ------------------------------------------------------------ spec deviation 5: label sets
+
+
+def test_domain_map_label_sets_fall_back_to_main(tmp_path):
+    old = tmp_path / "old.csv"
+    old.write_text("category,domain,vendor,auto_vendor\nc1,a.org,0,1\nc1,b.com,1,1\n")
+    assert A20.read_domain_map(old) == {("c1", "a.org"): (0, 1, 0, 0),
+                                        ("c1", "b.com"): (1, 1, 1, 1)}
+    new = tmp_path / "new.csv"
+    new.write_text("category,domain,vendor,auto_vendor,vendor_broad,vendor_named\n"
+                   "c1,a.org,0,0,1,0\nc1,b.com,1,1,1,0\nc1,c.io,1,1,,\n")
+    assert A20.read_domain_map(new) == {("c1", "a.org"): (0, 0, 1, 0),
+                                        ("c1", "b.com"): (1, 1, 1, 0),
+                                        ("c1", "c.io"): (1, 1, 1, 1)}
+
+
+def test_frame_row_label_set_variants():
+    from collections import Counter
+    rec = {"task_id": "dfs_chatgpt|p1|w1", "arm": "dfs_chatgpt", "item_id": "p1", "wave": 1,
+           "run_date": "2027-01-04", "model": "m", "empty": False, "refusal": False,
+           "judge_ok": True, "order": ["b1"], "cats": {"b1": "top_choice"}, "all_order": ["b1"],
+           "all_cats": {"b1": "top_choice"},
+           "cited_urls": ["https://pub.org/a", "https://tool.com/x", "https://b1.com/y"],
+           "retrieved_urls": ["https://pub.org/b", "https://tool.com/z", "https://other.net/q"],
+           "link_urls": []}
+    prompt = {"item_id": "p1", "panel": "b2b_new", "category": "c1", "intent": "shortlist"}
+    # a 2-tuple map (old shape): every variant equals the main label
+    two = {("c1", "pub.org"): (0, 0), ("c1", "tool.com"): (0, 0), ("c1", "b1.com"): (1, 1)}
+    unmapped = Counter()
+    r = A20.frame_row(rec, prompt, two, {}, unmapped)
+    assert r["third"] == r["third_broad"] == r["third_named"] == {"pub.org", "tool.com"}
+    assert r["ret3"] == r["ret3_broad"] == r["ret3_named"] == {"pub.org", "tool.com",
+                                                                 "other.net"}
+    n_unmapped = unmapped["dfs_chatgpt"]
+    # broad counts the adjacent tool as a vendor; named drops b1.com (never named)
+    four = {("c1", "pub.org"): (0, 0, 0, 0), ("c1", "tool.com"): (0, 0, 1, 0),
+            ("c1", "b1.com"): (1, 1, 1, 0)}
+    unmapped2 = Counter()
+    r = A20.frame_row(rec, prompt, four, {}, unmapped2)
+    assert r["third"] == {"pub.org", "tool.com"}
+    assert r["third_broad"] == {"pub.org"} and r["ret3_broad"] == {"pub.org", "other.net"}
+    assert r["third_named"] == {"pub.org", "tool.com", "b1.com"}
+    assert r["ret3_named"] == {"pub.org", "tool.com", "other.net"}
+    # the variants do not add to the unmapped count (Audit D's unmapped share)
+    assert unmapped2["dfs_chatgpt"] == n_unmapped == 3
+
+
+def test_label_bracket_fields_and_disagreement(sandbox):
+    mode = C.Mode("synthetic", "above_sesoi")
+    rows, meta = A20.build_frame(A20.synthetic_inputs(mode))
+    C.write_jsonl(mode.frame_path, rows)
+    C.write_jsonl(mode.interim / "rejudge.jsonl", C.read_jsonl(mode.raw / "judged_rejudge.jsonl"))
+    C.write_json(mode.meta_path, meta)
+    audits = A21.run(mode)
+    frame = C.load_frame(mode)
+    base, _ = M.run(mode, [dict(r) for r in frame], audits, 200)
+    # named labels: every retrieved domain a vendor (no retrieved third party at all)
+    for r in frame:
+        r["ret3_named"] = set()
+    rep, code = M.run(mode, frame, audits, 200)
+    assert code == 0
+    # the main results are unchanged by the variant labels
+    for k in ("h_pos", "h_pla", "primary", "secondary", "generalization", "descriptives"):
+        assert json.dumps(C.jsonable(rep.data[k])) == json.dumps(C.jsonable(base.data[k]))
+    b = {x["id"]: x for x in rep.data["label_bracket"]}
+    assert {"H_pos_dfs_chatgpt_third", "H_pla_dfs_chatgpt", "H1_dfs_chatgpt", "H3",
+            "H2_dfs_gemini", "H7_opus55_plain"} <= set(b)
+    h1 = b["H1_dfs_chatgpt"]
+    assert h1["keys"] == {"main": "ret3", "broad": "ret3_broad", "named": "ret3_named"}
+    prim = {r["id"]: r for r in rep.data["primary"]}["H1_dfs_chatgpt"]
+    assert h1["main"]["estimate"] == prim["estimate"] and h1["main"]["verdict"] == "SUPPORTED"
+    assert h1["broad"]["verdict"] == "SUPPORTED" and h1["broad"]["estimate"] == prim["estimate"]
+    assert h1["named"]["verdict"] == "NOT_TESTED"   # no retrieved third party: not estimable
+    assert h1["holds_under_all_three"] is False
+    assert b["H2_dfs_chatgpt"]["keys"]["named"] == "third_named"
+    assert b["H2_dfs_chatgpt"]["holds_under_all_three"] is True   # cited sets untouched
+    assert b["H3"]["label_free_estimate"] is True and b["H3"]["keys"] is None
+    assert b["H_pla_dfs_chatgpt"]["holds_under_all_three"] is False
+    md = "\n".join(rep.lines)
+    assert "## Label-set bracket (spec deviation 5)" in md and "label sets disagree" in md
+
+
+def test_audit_d_gate_accepts_a_bracketed_signoff_only(tmp_path):
+    dmap = tmp_path / "domain_map_signed.csv"
+    dmap.write_text("category,domain,vendor,auto_vendor,vendor_broad,vendor_named\n"
+                    "c1,a.org,0,0,0,0\n")
+    sha = C.sha256_file(dmap)
+
+    def signoff(**kw):
+        (tmp_path / "audit_d_signoff.json").write_text(json.dumps({
+            "signed_by": "x", "date": "d", "n_domains": 100, "domain_map_sha256": sha} | kw))
+        return C.audit_d_signoff(tmp_path, dmap)["passed"]
+
+    assert signoff(precision=0.95, recall=0.92) is True
+    assert signoff(precision=0.94, recall=0.86,
+                   gate="Not passed (recall 0.86): conclusions bracketed across three label "
+                        "sets") == "bracketed"
+    assert signoff(precision=0.94, recall=0.86) is False
+    assert signoff(precision=0.94, recall=0.86, gate="not passed") is False
+    assert signoff(precision=0.94, recall=0.86, gate="bracket pending; not passed") is False
+    # the sha256 check still applies to a bracketed sign-off
+    (tmp_path / "audit_d_signoff.json").write_text(json.dumps({
+        "signed_by": "x", "date": "d", "n_domains": 100, "precision": 0.94, "recall": 0.86,
+        "gate": "not passed, bracketed", "domain_map_sha256": "0" * 64}))
+    with pytest.raises(SystemExit, match="sha256 mismatch"):
+        C.audit_d_signoff(tmp_path, dmap)
+
+
+def test_audits_report_a_bracketed_audit_d(sandbox):
+    _, _, _ = _run_world("zero", n_boot=50)
+    mode = C.Mode("synthetic", "zero")
+    dmap = mode.raw / "domain_map_signed.csv"
+    sig = mode.raw / "audit_d_signoff.json"
+    s = json.loads(sig.read_text())
+    sig.write_text(json.dumps(s | {"precision": 0.94, "recall": 0.86,
+                                   "gate": "not passed: bracketed across three label sets"}))
+    res = A21.run(mode)
+    assert res["gate_audit_d"] == "bracketed" and res["D"]["passed"] == "bracketed"
+    assert set(res["D"]["label_sets"]) == {"main", "broad", "named"}
+    text = "\n".join(A21.report(mode, res))
+    assert "Audit D did not reach 0.90" in text and "bracketed across three label sets" in text
+    sig.write_text(json.dumps(s | {"precision": 0.94, "recall": 0.86}))
+    assert A21.run(mode)["gate_audit_d"] is False
+    assert C.sha256_file(dmap) == s["domain_map_sha256"]

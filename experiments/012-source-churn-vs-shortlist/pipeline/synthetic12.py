@@ -516,9 +516,13 @@ def write_world(name: str, raw: Path) -> dict:
             f.write(json.dumps(r) + "\n")
     dmap = raw / "domain_map_signed.csv"
     with dmap.open("w", newline="") as f:
-        wr = csv.DictWriter(f, fieldnames=["category", "domain", "vendor", "auto_vendor"])
+        # vendor_broad / vendor_named (spec deviation 5): copies of the main label here,
+        # so the label-set bracket path runs and agrees with the main result.
+        wr = csv.DictWriter(f, fieldnames=["category", "domain", "vendor", "auto_vendor",
+                                           "vendor_broad", "vendor_named"])
         wr.writeheader()
-        wr.writerows(data["domain_map"])
+        wr.writerows([r | {"vendor_broad": r["vendor"], "vendor_named": r["vendor"]}
+                      for r in data["domain_map"]])
     sha = hashlib.sha256(dmap.read_bytes()).hexdigest()
     (raw / "audit_d_signoff.json").write_text(json.dumps({
         "signed_by": "synthetic", "date": "2027-01-08", "n_domains": 100, "precision": 0.95,

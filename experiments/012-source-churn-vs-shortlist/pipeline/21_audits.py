@@ -14,9 +14,13 @@ B  Citation fields: the route table quoted from ``harness/answers12.py``;
 C  Independence: third-party domains that recur across prompts (counts only).
 D  Domain map: the person's sign-off (precision and recall on 100 held-back,
    appearance-weighted domains, both at least 0.90, and the sha256 of the map
-   they signed). Fails loudly when absent in the confirmatory run. Also the
-   share of appearances the map does not cover, and reviewed-vs-automatic
-   label disagreements.
+   they signed). Fails loudly when absent in the confirmatory run. Spec
+   deviation 5: a sign-off whose ``gate`` reads "not passed ... bracket" is
+   accepted as ``passed = "bracketed"`` (the run proceeds; every vendor or
+   third-party conclusion is bracketed across three label sets in 22_model);
+   any other failing sign-off stops the run. Also the share of appearances the
+   map does not cover, reviewed-vs-automatic label disagreements, and the
+   vendor share of appearances under each label set.
 E  Judge repeatability: the seeded 10% re-judge sample against the first pass,
    category agreement over lexicon brands (010's audit_e), at least 0.90.
 F  Models: reported model per arm; the Gemini Hydrogen rule's drop rate; arms
@@ -134,6 +138,11 @@ def audit_d(mode, meta: dict, rows: list[dict]) -> dict:
     out["unmapped_share"] = (sum(out["unmapped_appearances"].values()) / total) if total else None
     dis = sum(len(r["third"] ^ r["third_auto"]) + len(r["ret3"] ^ r["ret3_auto"]) for r in rows)
     out["auto_vs_reviewed_disagreements"] = dis
+    # spec deviation 5: vendor share of cited and retrieved appearances per label set
+    out["label_sets"] = {
+        name: {"vendor_share": (1 - sum(len(r[k["third"]]) + len(r[k["ret3"]]) for r in rows)
+                                / total) if total else None}
+        for name, k in C.LABEL_SETS.items()}
     if mode.kind == "pilot":
         out.update({"signed": False, "passed": None,
                     "note": "pilot: automatic map, no human sign-off (Audit D is not run on the "
@@ -142,7 +151,7 @@ def audit_d(mode, meta: dict, rows: list[dict]) -> dict:
     s = C.audit_d_signoff(mode.raw, dmap)  # SystemExit when absent or invalid
     out.update({"signed": True, "signed_by": s["signed_by"], "date": s["date"],
                 "n_domains": s["n_domains"], "precision": s["precision"],
-                "recall": s["recall"], "passed": s["passed"]})
+                "recall": s["recall"], "passed": s["passed"], "gate_note": s.get("gate")})
     return out
 
 
@@ -267,14 +276,26 @@ def report(mode, res: dict) -> list[str]:
     d = res["D"]
     L += ["", "## D. Domain map", ""]
     if d.get("signed"):
+        if d["passed"] == "bracketed":
+            verdict = ("NOT PASSED: Audit D did not reach 0.90 precision and recall. Under spec "
+                       "deviation 5 the run proceeds, and every conclusion that uses vendor or "
+                       "third-party sets is bracketed across three label sets (`vendor` main, "
+                       "`vendor_broad`, `vendor_named`); a conclusion holds only if it holds "
+                       "under all three (model.md, label-set bracket)")
+        else:
+            verdict = "PASS" if d["passed"] else "FAIL"
         L.append(f"Signed by {d['signed_by']} on {d['date']}: precision {C.fmt(d['precision'])}, "
                  f"recall {C.fmt(d['recall'])} on {d['n_domains']} domains (need "
-                 f"{C.AUDIT_D_MIN:.2f} each): **{'PASS' if d['passed'] else 'FAIL'}**.")
+                 f"{C.AUDIT_D_MIN:.2f} each): **{verdict}**.")
     else:
         L.append(d.get("note", ""))
     L.append(f"Appearances not in the map (counted third party): {C.fmt(d['unmapped_share'], 3)}. "
              f"Reviewed vs automatic label disagreements over appearances: "
              f"{d['auto_vs_reviewed_disagreements']}.")
+    if d.get("label_sets"):
+        L.append("Vendor share of cited and retrieved appearances by label set (spec deviation "
+                 "5): " + ", ".join(f"{k} {C.fmt(v['vendor_share'], 3)}"
+                                    for k, v in d["label_sets"].items()) + ".")
     e = res["E"]
     L += ["", "## E. Judge repeatability", ""]
     if e.get("present"):
@@ -362,6 +383,9 @@ def main() -> None:
     if mode.confirmatory and not res["gate_audit_d"]:
         print("Audit D failed: no metric may be computed (spec §2).", file=sys.stderr)
         raise SystemExit(2)
+    if res["gate_audit_d"] == "bracketed":
+        print("Audit D did not reach 0.90: conclusions are bracketed across three label sets "
+              "(spec deviation 5).", file=sys.stderr)
 
 
 if __name__ == "__main__":
