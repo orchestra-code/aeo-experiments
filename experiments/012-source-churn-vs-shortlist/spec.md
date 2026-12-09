@@ -566,3 +566,11 @@ them, and `pipeline/check_synthetic.sh` verifies them on planted worlds.
      conclusion is reported as holding only if it holds under all three; otherwise the
      disagreement is reported. The analysis code's Audit D gate is changed to read this
      rule (owed with the three-set analysis code, before any confirmatory run).
+6. **Exploratory, after the results: page coverage and prior knowledge** (Jim, 2026-12-09).
+   Added after the confirmatory results were seen, so it is description only, with no test.
+   For each Part C prompt and each lexicon vendor named on at least one `set_a` page: the
+   share of `set_a` pages naming it, its `none`-arm shortlist rate (prior) and its `set_a`
+   shortlist rate, crossed in `pipeline/25_page_coverage.py` -> `results/page_coverage.md`.
+   It asks whether vendors the model shortlists from pages are both known to it and named
+   on many of the pages. It cannot separate the two: well-known vendors are also named on
+   more pages.
