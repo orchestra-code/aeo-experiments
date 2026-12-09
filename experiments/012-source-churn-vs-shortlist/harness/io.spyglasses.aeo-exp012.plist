@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Experiment 012 Parts A/B driver. Hourly at :02 (run_wave.py is idempotent: it submits a
+     run only when its 09:00 / 21:00 ET time has arrived, and otherwise collects and retries).
+     Install: cp to ~/Library/LaunchAgents/ and `launchctl bootstrap gui/$UID <plist>`.
+     Remove after run 6 is collected (the driver notifies). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>io.spyglasses.aeo-exp012</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/uv</string>
+    <string>run</string>
+    <string>python</string>
+    <string>experiments/012-source-churn-vs-shortlist/run_wave.py</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/Users/jcw/projects/aeo-experiments</string>
+  <key>RunAtLoad</key>
+  <false/>
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>0</integer></dict>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>1</integer></dict>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>2</integer></dict>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>3</integer></dict>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>4</integer></dict>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>5</integer></dict>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>6</integer></dict>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>7</integer></dict>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>8</integer></dict>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>9</integer></dict>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>10</integer></dict>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>11</integer></dict>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>12</integer></dict>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>13</integer></dict>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>14</integer></dict>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>15</integer></dict>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>16</integer></dict>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>17</integer></dict>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>18</integer></dict>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>19</integer></dict>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>20</integer></dict>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>21</integer></dict>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>22</integer></dict>
+    <dict><key>Minute</key><integer>2</integer><key>Hour</key><integer>23</integer></dict>
+  </array>
+  <key>StandardOutPath</key>
+  <string>/Users/jcw/projects/aeo-experiments/experiments/012-source-churn-vs-shortlist/data/raw/study/wave_runs.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/jcw/projects/aeo-experiments/experiments/012-source-churn-vs-shortlist/data/raw/study/wave_runs.log</string>
+</dict>
+</plist>

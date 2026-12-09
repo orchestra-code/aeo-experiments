@@ -1,0 +1,1147 @@
+{
+ "mode": "confirmatory",
+ "world": null,
+ "h_pos": [
+  {
+   "arm": "dfs_chatgpt",
+   "key": "R",
+   "within": 0.8430555555555556,
+   "cross": 0.01160453216374269,
+   "estimate": 0.8314510233918129,
+   "lo": 0.8060822820313254,
+   "hi": 0.855138108170879,
+   "passed": true
+  },
+  {
+   "arm": "dfs_chatgpt",
+   "key": "third",
+   "within": 0.2973821989528796,
+   "cross": 0.014512721594562322,
+   "estimate": 0.28286947735831725,
+   "lo": 0.23524016315536947,
+   "hi": 0.32808791696076733,
+   "passed": true
+  },
+  {
+   "arm": "dfs_gemini",
+   "key": "R",
+   "within": 0.7400379506641366,
+   "cross": 0.01008160107803259,
+   "estimate": 0.729956349586104,
+   "lo": 0.6902820791049943,
+   "hi": 0.7670317502856835,
+   "passed": true
+  },
+  {
+   "arm": "dfs_gemini",
+   "key": "third",
+   "within": 0.16580310880829016,
+   "cross": 0.006139154160982265,
+   "estimate": 0.1596639546473079,
+   "lo": 0.10048493395913848,
+   "hi": 0.22277517652397677,
+   "passed": true
+  },
+  {
+   "arm": "opus55_plain",
+   "key": "R",
+   "within": 0.8206506364922207,
+   "cross": 0.010496538375642076,
+   "estimate": 0.8101540981165786,
+   "lo": 0.7874999402452431,
+   "hi": 0.8313221050096986,
+   "passed": true
+  },
+  {
+   "arm": "opus55_plain",
+   "key": "third",
+   "within": 0.4507230255839822,
+   "cross": 0.017153562437796383,
+   "estimate": 0.43356946314618583,
+   "lo": 0.39029602500495036,
+   "hi": 0.47792596957628564,
+   "passed": true
+  }
+ ],
+ "h_pos_passed": true,
+ "h_pos_c": {
+  "share": 1.0,
+  "share_lo": 1.0,
+  "share_hi": 1.0,
+  "overlap": 0.05847546119039332,
+  "overlap_lo": 0.03226519857293756,
+  "overlap_hi": 0.08464770440197478,
+  "overlap_url": 0.0,
+  "citations": 6567,
+  "outside": 0,
+  "passed": true,
+  "prompts": 29
+ },
+ "h1_eligibility": {
+  "dfs_chatgpt": {
+   "answers": 240,
+   "answers_with_list": 239,
+   "prompts": 40,
+   "prompts_kept": 40,
+   "tested": true
+  },
+  "opus55_plain": {
+   "answers": 240,
+   "answers_with_list": 240,
+   "prompts": 40,
+   "prompts_kept": 40,
+   "tested": true
+  }
+ },
+ "h_pla": [
+  {
+   "test": "H_pla dfs_chatgpt",
+   "kind": "eq",
+   "estimate": 0.05246640998674468,
+   "lo": -0.013614425899726114,
+   "hi": 0.1199695133275558,
+   "p": 0.122,
+   "verdict": "INCONCLUSIVE",
+   "band": 0.1,
+   "null": false,
+   "passed": true,
+   "arm": "dfs_chatgpt"
+  },
+  {
+   "test": "H_pla opus55_plain",
+   "kind": "eq",
+   "estimate": -0.09730508225902501,
+   "lo": -0.20551909388945583,
+   "hi": 0.009138213391158825,
+   "p": 0.481,
+   "verdict": "INCONCLUSIVE",
+   "band": 0.1,
+   "null": false,
+   "passed": true,
+   "arm": "opus55_plain"
+  }
+ ],
+ "primary": [
+  {
+   "test": "H1 ChatGPT",
+   "id": "H1_dfs_chatgpt",
+   "kind": "margin",
+   "p": 0.0,
+   "r": 0.8426413768879523,
+   "s": 0.44979253112033196,
+   "prompts": 40,
+   "pairs": 595,
+   "holm_rank": 1,
+   "holm_m": 5,
+   "holm_alpha": 0.01,
+   "ci_level": 0.98,
+   "lo_holm": 0.34634161603194896,
+   "hi_holm": 0.4378484242931389,
+   "p_holm": 0.0,
+   "verdict": "SUPPORTED",
+   "estimate": 0.3928488457676203,
+   "lo": 0.35941583607730604,
+   "hi": 0.42604196064068606
+  },
+  {
+   "test": "H1 Claude API",
+   "id": "H1_opus55_plain",
+   "kind": "margin",
+   "p": 0.0,
+   "r": 0.8206506364922207,
+   "s": 0.5308755760368664,
+   "prompts": 40,
+   "pairs": 600,
+   "holm_rank": 2,
+   "holm_m": 5,
+   "holm_alpha": 0.0125,
+   "ci_level": 0.975,
+   "lo_holm": 0.22001760320439165,
+   "hi_holm": 0.36528615982714824,
+   "p_holm": 0.0,
+   "verdict": "SUPPORTED",
+   "estimate": 0.2897750604553543,
+   "lo": 0.23800488550225116,
+   "hi": 0.3459792441290541
+  },
+  {
+   "test": "H3 Claude API search on vs off",
+   "id": "H3",
+   "kind": "eq",
+   "p": 0.6865,
+   "r": 0.8206506364922207,
+   "s": 0.713477366255144,
+   "prompts": 40,
+   "holm_rank": 4,
+   "holm_m": 5,
+   "holm_alpha": 0.025,
+   "ci_level": 0.95,
+   "lo_holm": 0.07876784850649436,
+   "hi_holm": 0.1350921107250845,
+   "p_holm": 1.0,
+   "verdict": "REAL",
+   "estimate": 0.10717327023707668,
+   "lo": 0.08381989140294845,
+   "hi": 0.13025279818553145
+  },
+  {
+   "test": "H5 swapped sources (set A vs set B)",
+   "id": "H5",
+   "kind": "eq",
+   "p": 1.0,
+   "r": 0.8744007670182167,
+   "s": 0.6700712589073634,
+   "prompts": 29,
+   "holm_rank": 5,
+   "holm_m": 5,
+   "holm_alpha": 0.05,
+   "ci_level": 0.9,
+   "lo_holm": 0.16804911259391636,
+   "hi_holm": 0.2461297524541385,
+   "p_holm": 1.0,
+   "verdict": "REAL",
+   "estimate": 0.20432950811085326,
+   "lo": 0.16804911259391636,
+   "hi": 0.2461297524541385
+  },
+  {
+   "test": "H6 being named (set A vs redacted, real name)",
+   "id": "H6",
+   "kind": "positive",
+   "p": 0.0,
+   "r": 0.30357142857142855,
+   "s": 0.022321428571428572,
+   "prompts": 28,
+   "holm_rank": 3,
+   "holm_m": 5,
+   "holm_alpha": 0.016666666666666666,
+   "ci_level": 0.9666666666666667,
+   "lo_holm": 0.15178571428571427,
+   "hi_holm": 0.41964285714285715,
+   "p_holm": 0.0,
+   "verdict": "REAL",
+   "supported": true,
+   "estimate": 0.28125,
+   "lo": 0.17857142857142858,
+   "hi": 0.38861607142857124
+  }
+ ],
+ "secondary": [
+  {
+   "test": "H2 ChatGPT",
+   "kind": "eq",
+   "estimate": -0.08513000722822155,
+   "lo": -0.15759592781857396,
+   "hi": -0.025503226731795666,
+   "p": 0.3215,
+   "verdict": "REAL",
+   "arm": "dfs_chatgpt",
+   "id": "H2_dfs_chatgpt",
+   "detail": "28 prompts, 141 no-shared pairs",
+   "band": 0.1
+  },
+  {
+   "test": "H2 Gemini",
+   "kind": "eq",
+   "estimate": -0.023461743283171854,
+   "lo": -0.1271301449872879,
+   "hi": 0.0764505024617872,
+   "p": 0.105,
+   "verdict": "INCONCLUSIVE",
+   "arm": "dfs_gemini",
+   "id": "H2_dfs_gemini",
+   "detail": "7 prompts, 39 no-shared pairs",
+   "band": 0.1
+  },
+  {
+   "test": "H2 Claude API",
+   "kind": "eq",
+   "estimate": -0.007903158780487978,
+   "lo": -0.07536259673611985,
+   "hi": 0.060041211257034835,
+   "p": 0.0085,
+   "verdict": "NULL",
+   "arm": "opus55_plain",
+   "id": "H2_opus55_plain",
+   "detail": "23 prompts, 82 no-shared pairs",
+   "band": 0.1
+  },
+  {
+   "test": "H3b OpenAI API search on vs off",
+   "kind": "eq",
+   "estimate": 0.0688339228670043,
+   "lo": 0.04878837434177491,
+   "hi": 0.08931941335505657,
+   "p": 0.01,
+   "verdict": "NEGLIGIBLE",
+   "id": "H3b",
+   "detail": "within 0.82, across 0.75, 40 prompts",
+   "band": 0.1
+  },
+  {
+   "test": "H7 ChatGPT",
+   "kind": "eq",
+   "estimate": 0.0013540744603716126,
+   "lo": -0.03410384409038119,
+   "hi": 0.036929851586828294,
+   "p": 0.013,
+   "verdict": "NULL",
+   "arm": "dfs_chatgpt",
+   "id": "H7_dfs_chatgpt",
+   "detail": "same-day 0.30 (120 pairs), next-day 0.30 (320 pairs)",
+   "band": 0.05
+  },
+  {
+   "test": "H7 Gemini",
+   "kind": "eq",
+   "estimate": 0.018944358393899657,
+   "lo": -0.03376889529305886,
+   "hi": 0.0780470571095571,
+   "p": 0.184,
+   "verdict": "INCONCLUSIVE",
+   "arm": "dfs_gemini",
+   "id": "H7_dfs_gemini",
+   "detail": "same-day 0.22 (119 pairs), next-day 0.20 (316 pairs)",
+   "band": 0.05
+  },
+  {
+   "test": "H7 Claude API",
+   "kind": "eq",
+   "estimate": -0.0031949058693244714,
+   "lo": -0.037427941808551,
+   "hi": 0.030426922468952806,
+   "p": 0.014,
+   "verdict": "NULL",
+   "arm": "opus55_plain",
+   "id": "H7_opus55_plain",
+   "detail": "same-day 0.46 (80 pairs), next-day 0.46 (320 pairs)",
+   "band": 0.05
+  },
+  {
+   "test": "H6b lesser-known minus well-known",
+   "kind": "positive",
+   "estimate": -0.4196428571428571,
+   "lo": -0.6339285714285714,
+   "hi": -0.19642857142857145,
+   "p": 0.9995,
+   "verdict": "OPPOSITE",
+   "id": "H6b",
+   "detail": "lesser-known 0.07 (14 targets), well-known 0.49 (14 targets)"
+  },
+  {
+   "test": "H6 described: set A minus redacted (name or label)",
+   "kind": "positive",
+   "estimate": 0.21874999999999997,
+   "lo": 0.12500000000000003,
+   "hi": 0.32589285714285715,
+   "p": 0.0,
+   "verdict": "REAL",
+   "id": "H6_c_set_a_redacted_described",
+   "detail": "set A 0.30, other arm 0.08"
+  },
+  {
+   "test": "H6 name-only arm: set A minus name-only (real name)",
+   "kind": "positive",
+   "estimate": 0.30357142857142855,
+   "lo": 0.19196428571428573,
+   "hi": 0.41517857142857145,
+   "p": 0.0,
+   "verdict": "REAL",
+   "id": "H6_c_set_a_nameonly_target_in_R",
+   "detail": "set A 0.30, other arm 0.00"
+  },
+  {
+   "test": "H6 described: set A minus name-only (name or label)",
+   "kind": "positive",
+   "estimate": 0.11160714285714282,
+   "lo": 0.0357142857142857,
+   "hi": 0.19196428571428573,
+   "p": 0.0025,
+   "verdict": "REAL",
+   "id": "H6_c_set_a_nameonly_described",
+   "detail": "set A 0.30, other arm 0.19"
+  },
+  {
+   "test": "H8 prior share (set A shortlist also in none)",
+   "id": "H8",
+   "kind": "descriptive",
+   "estimate": 0.8849472674976031,
+   "lo": 0.8439341852234968,
+   "hi": 0.9204492382477122,
+   "p": null,
+   "verdict": "DESCRIPTIVE",
+   "detail": "1043 appearances"
+  },
+  {
+   "test": "H9 outside the documents (set A shortlist named in no document)",
+   "id": "H9",
+   "kind": "descriptive",
+   "estimate": 0.0028763183125599234,
+   "lo": 0.0,
+   "hi": 0.008706176585030253,
+   "p": null,
+   "verdict": "DESCRIPTIVE",
+   "detail": "1043 appearances"
+  }
+ ],
+ "generalization": [
+  {
+   "test": "H1 consumer ChatGPT",
+   "kind": "margin",
+   "estimate": 0.29409864439851463,
+   "lo": 0.25970500261297336,
+   "hi": 0.3265050091412354,
+   "p": 0.0,
+   "verdict": "SUPPORTED",
+   "arm": "dfs_chatgpt"
+  },
+  {
+   "test": "H1 consumer Claude API",
+   "kind": "margin",
+   "estimate": 0.25753891137266205,
+   "lo": 0.225523117865469,
+   "hi": 0.28746782202191135,
+   "p": 0.0,
+   "verdict": "SUPPORTED",
+   "arm": "opus55_plain"
+  }
+ ],
+ "descriptives": {
+  "dfs_chatgpt": {
+   "within": 0.8430555555555556,
+   "lo": 0.8209128630705395,
+   "hi": 0.8642137626064718,
+   "prompts": 40,
+   "size_R": 4.8,
+   "size_third": 2.3875,
+   "size_ret3": 9.079166666666667
+  },
+  "dfs_gemini": {
+   "within": 0.7400379506641366,
+   "lo": 0.7029865569068902,
+   "hi": 0.7747893761714291,
+   "prompts": 40,
+   "size_R": 4.430962343096234,
+   "size_third": 0.6485355648535565,
+   "size_ret3": 0.0
+  },
+  "opus55_plain": {
+   "within": 0.8206506364922207,
+   "lo": 0.7988153393448938,
+   "hi": 0.8414617992177313,
+   "prompts": 40,
+   "size_R": 5.891666666666667,
+   "size_third": 3.745833333333333,
+   "size_ret3": 7.233333333333333
+  },
+  "opus55_nosearch": {
+   "within": 0.8720700985761227,
+   "lo": 0.8529974146394828,
+   "hi": 0.890758314597537,
+   "prompts": 40,
+   "size_R": 7.608333333333333,
+   "size_third": 0.0,
+   "size_ret3": 0.0
+  },
+  "openai_search": {
+   "within": 0.8207599629286376,
+   "lo": 0.7959931269885399,
+   "hi": 0.843351737114349,
+   "prompts": 40,
+   "size_R": 4.495833333333334,
+   "size_third": 0.4708333333333333,
+   "size_ret3": 3.0708333333333333
+  },
+  "openai_nosearch": {
+   "within": 0.834278180619644,
+   "lo": 0.8142156402268551,
+   "hi": 0.8530983044343717,
+   "prompts": 40,
+   "size_R": 6.320833333333334,
+   "size_third": 0.0,
+   "size_ret3": 0.0
+  },
+  "c_none": {
+   "within": 0.8631172026005974,
+   "lo": 0.833911363905318,
+   "hi": 0.8861337323223094,
+   "prompts": 29,
+   "size_R": 7.008620689655173,
+   "size_third": 0.0,
+   "size_ret3": 0.0
+  },
+  "c_set_a": {
+   "within": 0.8744007670182167,
+   "lo": 0.8441168227166274,
+   "hi": 0.8999707772093404,
+   "prompts": 29,
+   "size_R": 4.495689655172414,
+   "size_third": 3.064655172413793,
+   "size_ret3": 4.413793103448276
+  },
+  "c_set_b": {
+   "within": 0.87409200968523,
+   "lo": 0.8440934241755991,
+   "hi": 0.9025222859875238,
+   "prompts": 29,
+   "size_R": 4.577586206896552,
+   "size_third": 4.021551724137931,
+   "size_ret3": 5.896551724137931
+  },
+  "c_set_a_redacted": {
+   "within": 0.8824008690928843,
+   "lo": 0.8492734687681701,
+   "hi": 0.9137746439832299,
+   "prompts": 28,
+   "size_R": 4.696428571428571,
+   "size_third": 2.8794642857142856,
+   "size_ret3": 4.357142857142857
+  },
+  "c_set_a_nameonly": {
+   "within": 0.8650630683484893,
+   "lo": 0.8364743645480104,
+   "hi": 0.8932200806162679,
+   "prompts": 28,
+   "size_R": 4.348214285714286,
+   "size_third": 2.950892857142857,
+   "size_ret3": 4.357142857142857
+  },
+  "opus55_plainxopus55_nosearch": {
+   "across": 0.713477366255144,
+   "lo": 0.6873762059877363,
+   "hi": 0.7406986968046012,
+   "prompts": 40
+  },
+  "c_set_axc_set_b": {
+   "across": 0.6700712589073634,
+   "lo": 0.6172182971254179,
+   "hi": 0.7138875672169565,
+   "prompts": 29
+  },
+  "c_set_axc_set_a_redacted": {
+   "across": 0.8428400954653938,
+   "lo": 0.8106295724650041,
+   "hi": 0.8717715471236374,
+   "prompts": 28
+  },
+  "c_set_axc_set_a_nameonly": {
+   "across": 0.8381259295984135,
+   "lo": 0.8066090861303419,
+   "hi": 0.8670492581995116,
+   "prompts": 28
+  },
+  "c_set_axc_none": {
+   "across": 0.6332896215811166,
+   "lo": 0.5864291137294011,
+   "hi": 0.6739555563292482,
+   "prompts": 29
+  },
+  "c_set_axopus55_plain": {
+   "across": 0.7319019294936893,
+   "lo": 0.693715721777796,
+   "hi": 0.7631001839861198,
+   "prompts": 29
+  }
+ },
+ "part_c_stopped": false,
+ "label_bracket": [
+  {
+   "id": "H_pos_dfs_chatgpt_third",
+   "test": "H_pos ChatGPT, cited third party",
+   "kind": "control",
+   "keys": {
+    "main": "third",
+    "broad": "third_broad",
+    "named": "third_named"
+   },
+   "main": {
+    "estimate": 0.28286947735831725,
+    "lo": 0.23524016315536947,
+    "hi": 0.32808791696076733,
+    "verdict": "PASS"
+   },
+   "broad": {
+    "estimate": 0.29327194726378575,
+    "lo": 0.24592007205232624,
+    "hi": 0.3393592669628479,
+    "verdict": "PASS"
+   },
+   "named": {
+    "estimate": 0.27459801423425007,
+    "lo": 0.23083493724712614,
+    "hi": 0.31574093990773106,
+    "verdict": "PASS"
+   },
+   "holds_under_all_three": true
+  },
+  {
+   "id": "H_pos_dfs_gemini_third",
+   "test": "H_pos Gemini, cited third party",
+   "kind": "control",
+   "keys": {
+    "main": "third",
+    "broad": "third_broad",
+    "named": "third_named"
+   },
+   "main": {
+    "estimate": 0.1596639546473079,
+    "lo": 0.10048493395913848,
+    "hi": 0.22277517652397677,
+    "verdict": "PASS"
+   },
+   "broad": {
+    "estimate": 0.14967621403760573,
+    "lo": 0.07786732090478049,
+    "hi": 0.21857680581288072,
+    "verdict": "PASS"
+   },
+   "named": {
+    "estimate": 0.1587326011824223,
+    "lo": 0.0994800353228127,
+    "hi": 0.2209846269448006,
+    "verdict": "PASS"
+   },
+   "holds_under_all_three": true
+  },
+  {
+   "id": "H_pos_opus55_plain_third",
+   "test": "H_pos Claude API, cited third party",
+   "kind": "control",
+   "keys": {
+    "main": "third",
+    "broad": "third_broad",
+    "named": "third_named"
+   },
+   "main": {
+    "estimate": 0.43356946314618583,
+    "lo": 0.39029602500495036,
+    "hi": 0.47792596957628564,
+    "verdict": "PASS"
+   },
+   "broad": {
+    "estimate": 0.4234577541777292,
+    "lo": 0.3746703755619524,
+    "hi": 0.4735589129632706,
+    "verdict": "PASS"
+   },
+   "named": {
+    "estimate": 0.4461597030551061,
+    "lo": 0.40140506229807393,
+    "hi": 0.48945117784969566,
+    "verdict": "PASS"
+   },
+   "holds_under_all_three": true
+  },
+  {
+   "id": "H_pla_dfs_chatgpt",
+   "test": "H_pla ChatGPT",
+   "kind": "eq",
+   "keys": {
+    "main": "ret3",
+    "broad": "ret3_broad",
+    "named": "ret3_named"
+   },
+   "main": {
+    "estimate": 0.05246640998674468,
+    "lo": -0.013614425899726114,
+    "hi": 0.1199695133275558,
+    "verdict": "INCONCLUSIVE"
+   },
+   "broad": {
+    "estimate": 0.04719133165347977,
+    "lo": -0.01870754049573025,
+    "hi": 0.11616100239274618,
+    "verdict": "INCONCLUSIVE"
+   },
+   "named": {
+    "estimate": 0.05336710361823843,
+    "lo": -0.011661076510638508,
+    "hi": 0.11847368797086888,
+    "verdict": "INCONCLUSIVE"
+   },
+   "holds_under_all_three": true
+  },
+  {
+   "id": "H_pla_opus55_plain",
+   "test": "H_pla Claude API",
+   "kind": "eq",
+   "keys": {
+    "main": "ret3",
+    "broad": "ret3_broad",
+    "named": "ret3_named"
+   },
+   "main": {
+    "estimate": -0.09730508225902501,
+    "lo": -0.20551909388945583,
+    "hi": 0.009138213391158825,
+    "verdict": "INCONCLUSIVE"
+   },
+   "broad": {
+    "estimate": -0.11377845848551521,
+    "lo": -0.22692381185087696,
+    "hi": -0.005501692270091412,
+    "verdict": "REAL"
+   },
+   "named": {
+    "estimate": -0.08372030751211523,
+    "lo": -0.18618978206734893,
+    "hi": 0.0132074322692782,
+    "verdict": "INCONCLUSIVE"
+   },
+   "holds_under_all_three": false
+  },
+  {
+   "id": "H1_dfs_chatgpt",
+   "test": "H1 ChatGPT (Holm)",
+   "kind": "margin",
+   "keys": {
+    "main": "ret3",
+    "broad": "ret3_broad",
+    "named": "ret3_named"
+   },
+   "main": {
+    "estimate": 0.3928488457676203,
+    "lo": 0.35941583607730604,
+    "hi": 0.42604196064068606,
+    "verdict": "SUPPORTED",
+    "p": 0.0,
+    "holm_rank": 1,
+    "lo_holm": 0.34634161603194896,
+    "hi_holm": 0.4378484242931389,
+    "p_holm": 0.0
+   },
+   "broad": {
+    "estimate": 0.3875231039822607,
+    "lo": 0.3540329086959646,
+    "hi": 0.42072975064304835,
+    "verdict": "SUPPORTED",
+    "p": 0.0,
+    "holm_rank": 1,
+    "lo_holm": 0.340444317795985,
+    "hi_holm": 0.4340754883768938,
+    "p_holm": 0.0
+   },
+   "named": {
+    "estimate": 0.3966299929783439,
+    "lo": 0.3627589788896102,
+    "hi": 0.42982660364902636,
+    "verdict": "SUPPORTED",
+    "p": 0.0,
+    "holm_rank": 1,
+    "lo_holm": 0.34984258133895774,
+    "hi_holm": 0.4416164328118796,
+    "p_holm": 0.0
+   },
+   "primary": true,
+   "label_free_estimate": false,
+   "holds_under_all_three": true
+  },
+  {
+   "id": "H1_opus55_plain",
+   "test": "H1 Claude API (Holm)",
+   "kind": "margin",
+   "keys": {
+    "main": "ret3",
+    "broad": "ret3_broad",
+    "named": "ret3_named"
+   },
+   "main": {
+    "estimate": 0.2897750604553543,
+    "lo": 0.23800488550225116,
+    "hi": 0.3459792441290541,
+    "verdict": "SUPPORTED",
+    "p": 0.0,
+    "holm_rank": 2,
+    "lo_holm": 0.22001760320439165,
+    "hi_holm": 0.36528615982714824,
+    "p_holm": 0.0
+   },
+   "broad": {
+    "estimate": 0.3053075370319277,
+    "lo": 0.24771854587027298,
+    "hi": 0.36325018343088805,
+    "verdict": "SUPPORTED",
+    "p": 0.0,
+    "holm_rank": 2,
+    "lo_holm": 0.22843951456320055,
+    "hi_holm": 0.38329217655424974,
+    "p_holm": 0.0
+   },
+   "named": {
+    "estimate": 0.2781823117620471,
+    "lo": 0.2302200992139842,
+    "hi": 0.3283360247852003,
+    "verdict": "SUPPORTED",
+    "p": 0.0,
+    "holm_rank": 2,
+    "lo_holm": 0.2154473685319373,
+    "hi_holm": 0.3461248067026447,
+    "p_holm": 0.0
+   },
+   "primary": true,
+   "label_free_estimate": false,
+   "holds_under_all_three": true
+  },
+  {
+   "id": "H3",
+   "test": "H3 Claude API search on vs off (Holm)",
+   "kind": "eq",
+   "keys": null,
+   "main": {
+    "estimate": 0.10717327023707668,
+    "lo": 0.08381989140294845,
+    "hi": 0.13025279818553145,
+    "verdict": "REAL",
+    "p": 0.6865,
+    "holm_rank": 4,
+    "lo_holm": 0.07876784850649436,
+    "hi_holm": 0.1350921107250845,
+    "p_holm": 1.0
+   },
+   "broad": {
+    "estimate": 0.10717327023707668,
+    "lo": 0.08381989140294845,
+    "hi": 0.13025279818553145,
+    "verdict": "REAL",
+    "p": 0.6865,
+    "holm_rank": 4,
+    "lo_holm": 0.07876784850649436,
+    "hi_holm": 0.1350921107250845,
+    "p_holm": 1.0
+   },
+   "named": {
+    "estimate": 0.10717327023707668,
+    "lo": 0.08381989140294845,
+    "hi": 0.13025279818553145,
+    "verdict": "REAL",
+    "p": 0.6865,
+    "holm_rank": 4,
+    "lo_holm": 0.07876784850649436,
+    "hi_holm": 0.1350921107250845,
+    "p_holm": 1.0
+   },
+   "primary": true,
+   "label_free_estimate": true,
+   "holds_under_all_three": true
+  },
+  {
+   "id": "H5",
+   "test": "H5 swapped sources (set A vs set B) (Holm)",
+   "kind": "eq",
+   "keys": null,
+   "main": {
+    "estimate": 0.20432950811085326,
+    "lo": 0.16804911259391636,
+    "hi": 0.2461297524541385,
+    "verdict": "REAL",
+    "p": 1.0,
+    "holm_rank": 5,
+    "lo_holm": 0.16804911259391636,
+    "hi_holm": 0.2461297524541385,
+    "p_holm": 1.0
+   },
+   "broad": {
+    "estimate": 0.20432950811085326,
+    "lo": 0.16804911259391636,
+    "hi": 0.2461297524541385,
+    "verdict": "REAL",
+    "p": 1.0,
+    "holm_rank": 5,
+    "lo_holm": 0.16804911259391636,
+    "hi_holm": 0.2461297524541385,
+    "p_holm": 1.0
+   },
+   "named": {
+    "estimate": 0.20432950811085326,
+    "lo": 0.16804911259391636,
+    "hi": 0.2461297524541385,
+    "verdict": "REAL",
+    "p": 1.0,
+    "holm_rank": 5,
+    "lo_holm": 0.16804911259391636,
+    "hi_holm": 0.2461297524541385,
+    "p_holm": 1.0
+   },
+   "primary": true,
+   "label_free_estimate": true,
+   "holds_under_all_three": true
+  },
+  {
+   "id": "H6",
+   "test": "H6 being named (set A vs redacted, real name) (Holm)",
+   "kind": "positive",
+   "keys": null,
+   "main": {
+    "estimate": 0.28125,
+    "lo": 0.17857142857142858,
+    "hi": 0.38861607142857124,
+    "verdict": "REAL",
+    "p": 0.0,
+    "holm_rank": 3,
+    "lo_holm": 0.15178571428571427,
+    "hi_holm": 0.41964285714285715,
+    "p_holm": 0.0
+   },
+   "broad": {
+    "estimate": 0.28125,
+    "lo": 0.17857142857142858,
+    "hi": 0.38861607142857124,
+    "verdict": "REAL",
+    "p": 0.0,
+    "holm_rank": 3,
+    "lo_holm": 0.15178571428571427,
+    "hi_holm": 0.41964285714285715,
+    "p_holm": 0.0
+   },
+   "named": {
+    "estimate": 0.28125,
+    "lo": 0.17857142857142858,
+    "hi": 0.38861607142857124,
+    "verdict": "REAL",
+    "p": 0.0,
+    "holm_rank": 3,
+    "lo_holm": 0.15178571428571427,
+    "hi_holm": 0.41964285714285715,
+    "p_holm": 0.0
+   },
+   "primary": true,
+   "label_free_estimate": true,
+   "holds_under_all_three": true
+  },
+  {
+   "id": "H2_dfs_chatgpt",
+   "test": "H2 ChatGPT",
+   "kind": "eq",
+   "keys": {
+    "main": "third",
+    "broad": "third_broad",
+    "named": "third_named"
+   },
+   "main": {
+    "estimate": -0.08513000722822155,
+    "lo": -0.15759592781857396,
+    "hi": -0.025503226731795666,
+    "verdict": "REAL"
+   },
+   "broad": {
+    "estimate": -0.09922191393752244,
+    "lo": -0.17496838348634725,
+    "hi": -0.03662213283535566,
+    "verdict": "REAL"
+   },
+   "named": {
+    "estimate": -0.015733700455922706,
+    "lo": -0.04552167750839252,
+    "hi": 0.016638299305764968,
+    "verdict": "NULL"
+   },
+   "holds_under_all_three": false
+  },
+  {
+   "id": "H2_dfs_gemini",
+   "test": "H2 Gemini",
+   "kind": "eq",
+   "keys": {
+    "main": "third",
+    "broad": "third_broad",
+    "named": "third_named"
+   },
+   "main": {
+    "estimate": -0.023461743283171854,
+    "lo": -0.1271301449872879,
+    "hi": 0.0764505024617872,
+    "verdict": "INCONCLUSIVE"
+   },
+   "broad": {
+    "estimate": -0.000789141414141418,
+    "lo": -0.1120244107744108,
+    "hi": 0.10625000000000002,
+    "verdict": "INCONCLUSIVE"
+   },
+   "named": {
+    "estimate": 0.025400941650941644,
+    "lo": -0.05004556336002416,
+    "hi": 0.09633357593584864,
+    "verdict": "NULL"
+   },
+   "holds_under_all_three": false
+  },
+  {
+   "id": "H2_opus55_plain",
+   "test": "H2 Claude API",
+   "kind": "eq",
+   "keys": {
+    "main": "third",
+    "broad": "third_broad",
+    "named": "third_named"
+   },
+   "main": {
+    "estimate": -0.007903158780487978,
+    "lo": -0.07536259673611985,
+    "hi": 0.060041211257034835,
+    "verdict": "NULL"
+   },
+   "broad": {
+    "estimate": -0.011800070663942308,
+    "lo": -0.07379485246119481,
+    "hi": 0.05345396118431831,
+    "verdict": "NULL"
+   },
+   "named": {
+    "estimate": 0.02240316561745132,
+    "lo": -0.05050964150617513,
+    "hi": 0.09975285565275062,
+    "verdict": "NULL"
+   },
+   "holds_under_all_three": true
+  },
+  {
+   "id": "H7_dfs_chatgpt",
+   "test": "H7 ChatGPT",
+   "kind": "eq",
+   "keys": {
+    "main": "third",
+    "broad": "third_broad",
+    "named": "third_named"
+   },
+   "main": {
+    "estimate": 0.0013540744603716126,
+    "lo": -0.03410384409038119,
+    "hi": 0.036929851586828294,
+    "verdict": "NULL"
+   },
+   "broad": {
+    "estimate": 0.0044856785214638095,
+    "lo": -0.033464140624821906,
+    "hi": 0.041976176123926484,
+    "verdict": "NULL"
+   },
+   "named": {
+    "estimate": -0.00018223597254307666,
+    "lo": -0.035553937798835485,
+    "hi": 0.03546457000906474,
+    "verdict": "NULL"
+   },
+   "band": 0.05,
+   "holds_under_all_three": true
+  },
+  {
+   "id": "H7_dfs_gemini",
+   "test": "H7 Gemini",
+   "kind": "eq",
+   "keys": {
+    "main": "third",
+    "broad": "third_broad",
+    "named": "third_named"
+   },
+   "main": {
+    "estimate": 0.018944358393899657,
+    "lo": -0.03376889529305886,
+    "hi": 0.0780470571095571,
+    "verdict": "INCONCLUSIVE"
+   },
+   "broad": {
+    "estimate": -0.008284830370719948,
+    "lo": -0.062049445826041556,
+    "hi": 0.05286316433704495,
+    "verdict": "INCONCLUSIVE"
+   },
+   "named": {
+    "estimate": 0.013916363005379156,
+    "lo": -0.0285340264620861,
+    "hi": 0.0586188321482439,
+    "verdict": "INCONCLUSIVE"
+   },
+   "band": 0.05,
+   "holds_under_all_three": true
+  },
+  {
+   "id": "H7_opus55_plain",
+   "test": "H7 Claude API",
+   "kind": "eq",
+   "keys": {
+    "main": "third",
+    "broad": "third_broad",
+    "named": "third_named"
+   },
+   "main": {
+    "estimate": -0.0031949058693244714,
+    "lo": -0.037427941808551,
+    "hi": 0.030426922468952806,
+    "verdict": "NULL"
+   },
+   "broad": {
+    "estimate": 0.013879951412815783,
+    "lo": -0.02440572804264087,
+    "hi": 0.05168052682114301,
+    "verdict": "INCONCLUSIVE"
+   },
+   "named": {
+    "estimate": -0.0012671207793159,
+    "lo": -0.03153271144999699,
+    "hi": 0.030176197441407475,
+    "verdict": "NULL"
+   },
+   "band": 0.05,
+   "holds_under_all_three": false
+  },
+  {
+   "id": "H1_consumer_dfs_chatgpt",
+   "test": "H1 consumer ChatGPT",
+   "kind": "margin",
+   "keys": {
+    "main": "ret3",
+    "broad": "ret3_broad",
+    "named": "ret3_named"
+   },
+   "main": {
+    "estimate": 0.29409864439851463,
+    "lo": 0.25970500261297336,
+    "hi": 0.3265050091412354,
+    "verdict": "SUPPORTED"
+   },
+   "broad": {
+    "estimate": 0.29365900118336463,
+    "lo": 0.2595096740810044,
+    "hi": 0.3262595881148633,
+    "verdict": "SUPPORTED"
+   },
+   "named": {
+    "estimate": 0.2958503040864574,
+    "lo": 0.26176246186349683,
+    "hi": 0.3284206936962843,
+    "verdict": "SUPPORTED"
+   },
+   "holds_under_all_three": true
+  },
+  {
+   "id": "H1_consumer_opus55_plain",
+   "test": "H1 consumer Claude API",
+   "kind": "margin",
+   "keys": {
+    "main": "ret3",
+    "broad": "ret3_broad",
+    "named": "ret3_named"
+   },
+   "main": {
+    "estimate": 0.25753891137266205,
+    "lo": 0.225523117865469,
+    "hi": 0.28746782202191135,
+    "verdict": "SUPPORTED"
+   },
+   "broad": {
+    "estimate": 0.25739633645196514,
+    "lo": 0.22535868459223304,
+    "hi": 0.287222752336038,
+    "verdict": "SUPPORTED"
+   },
+   "named": {
+    "estimate": 0.2603740685033836,
+    "lo": 0.22906256391651938,
+    "hi": 0.28967004867631085,
+    "verdict": "SUPPORTED"
+   },
+   "holds_under_all_three": true
+  }
+ ]
+}

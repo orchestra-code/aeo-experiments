@@ -12,6 +12,8 @@ dependencies = [
     "scipy>=1.13",
     "matplotlib>=3.9",
     "anthropic>=1.8.0",
+    "trafilatura==2.0.0",
+    "pypdf==5.4.0",
 ]
 
 [dependency-groups]
@@ -35,3 +37,14 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 100
 src = ["src", "tests"]
+
+[tool.uv]
+# Exp 012 (2026-12-01): trafilatura's transitive deps held to releases at least
+# two weeks old at the time they were added. Lift deliberately, not by drift.
+constraint-dependencies = [
+    "charset-normalizer<3.5.3",
+    "dateparser<1.5.1",
+    "lxml<6.2.0",
+    "lxml-html-clean<0.4.7",
+    "regex<2026.11.16",
+]

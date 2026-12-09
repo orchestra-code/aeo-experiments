@@ -1,0 +1,26 @@
+{
+  "status": "PROVISIONAL: re-confirmed at freeze",
+  "sha256": "ff1e205bf427b076784a81b4e47aed9f2d25a18e359d453b3eb6af54e40ed1c0",
+  "files": {
+    "src/services/mention-assessment-judge.ts": "12dc00da100b19df16024103b2a9c394d58a3724cf547d911a3d227752edf64c",
+    "src/config/utility-models.ts": "aaba31d03376882edfda51a246b42a7aa073298314cda7ab282b682c1ee90368",
+    "src/types/recommendation-categories.ts": "ec48f4b29c1d49d0ba2a4bc3e9cf1cadb28f7b954518a53fc65ee610598d93d6",
+    "src/utils/brand-key.ts": "2ad58b22f530a5fb6d1dc8430f3ec7282612a46d886520a15262e4502d1383e4",
+    "src/utils/brand-mention-match.ts": "9ca49c6af5a272ebeae568f8c377a46fe670f7188fdd7b1880134475e406a23e",
+    "src/utils/brand-name-canonicalization.ts": "9970a80a505e37c379784ed2a28187aa98775c956bc8fe87e2957b4a2635077a",
+    "src/utils/phrase-normalize.ts": "6ea410819b254988d0953ff59cff730fd44eb9ed97f2c9fe6fa6bfc3a04bdaae"
+  },
+  "commit": "bb89c11a961ba51798769b05e3f3e2d513971c8c",
+  "model": "gpt-6-luna",
+  "reasoningEffort": "none",
+  "modelSource": "production judge: Vercel production UTILITY_LLM_MODEL=openai:gpt-6-luna (Jim, 2026-12-01); also the code default (DEFAULT_UTILITY_MODEL_SPEC) in packages/core/src/config/utility-models.ts at this commit",
+  "maxOutputTokens": 4000,
+  "maxRetries": 2,
+  "packages": {
+    "ai": "5.0.45",
+    "@ai-sdk/openai": "2.0.139"
+  },
+  "pinnedAt": "2026-12-01T13:02:11.558Z",
+  "worktree": "spyglasses/.claude/worktrees/judge-012-bb89c11 (detached at the commit above)",
+  "dependencies": "node_modules symlinked from the main spyglasses checkout; its pnpm-lock.yaml is identical to origin/main's at pin time, and ai / @ai-sdk/openai resolve to the versions in packages"
+}
