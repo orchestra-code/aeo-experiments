@@ -617,4 +617,37 @@ the choices below are recorded with their reasons.
 
 ## Deviations from the frozen spec
 
-None yet.
+1. **Copilot plan upgraded during w1d1 (2026-12-09 to 12-11).** On 2026-12-09 Copilot
+   showed its daily usage limit after w1d1's first 4 Copilot rows. The plan cap was
+   lower than in the pilot, where it came at about 9 messages. Gemini w1d1 finished
+   that day, 8 of 8, at its booked time. The account was then upgraded to
+   **Microsoft 365 Premium**: the same account at `copilot.cloud.microsoft`, on Chat,
+   with the same mode label ("Auto") and the same personalization settings (Jim,
+   2026-12-11). w1d1's Copilot rows 5 to 8 were collected on 2026-12-11, two days
+   after their booked date instead of the next day (§8 step 4). They are flagged
+   `makeup` and paired with w1d1's 2026-12-09 automated answers, as §8 step 4 says.
+   R7 drops them, and R7 also drops w1d1's Copilot rows 1 to 4, the only `cp_paid`
+   rows from the earlier plan, so that R7 covers only same-day pairs on one plan. No
+   other analysis changes. Recorded before any wave answer was ingested or scored.
+2. **w1d2's automated arms voided and rerun.** `cp_search` and `gm_free` ran for w1d2
+   at its booked time on 2026-12-10. The collector did no w1d2 chats that day, so those
+   answers have no same-day hand pair. On 2026-12-11 they were moved, not deleted, to
+   `data/raw/void/2026-12-10_w1d2/`: the ledger records, the raw responses, and the
+   ledger, tick-state and schedule files as they stood. w1d2 runs again on its new
+   date. The voided run spent 8 SerpApi searches and 8 DataForSEO tasks, which the
+   `status` totals no longer count.
+3. **Days rebooked (2026-12-11).** The scheduler was paused at 10:01 PT on
+   2026-12-11, before w1d3's booked blocks started, and nothing ran that day. The 14
+   days after w1d1 were then rebooked: the collector cannot work on 2026-12-18, and
+   2026-12-24 and 12-25 are holidays. Times are unchanged: 10:00 and 10:45 PT, with the
+   block order per page. Every booking rule holds: same-slot waves are 5 to 7 days
+   apart, and the last day is 19 days after w1d1. One harness limit: `schedule`
+   checks a multi-day rebooking against the days' old dates, so the unrun days were
+   first removed from `schedule.json` (the copy before the change is in the void
+   folder) and then booked in one command.
+
+   | Wave | d1 | d2 | d3 | d4 | d5 |
+   |---|---|---|---|---|---|
+   | w1 | 12-09 | 12-12 | 12-13 | 12-14 | 12-15 |
+   | w2 | 12-16 | 12-17 | 12-19 | 12-20 | 12-21 |
+   | w3 | 12-22 | 12-23 | 12-26 | 12-27 | 12-28 |
