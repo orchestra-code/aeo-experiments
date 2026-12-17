@@ -20,8 +20,7 @@ dependencies = [
 dev = [
     "pytest>=8.0",
     "ruff>=0.5",
-    "cairosvg>=2.7",
-    "replicate>=1.0",
+    "httpx>=0.28",
 ]
 
 [build-system]
