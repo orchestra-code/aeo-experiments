@@ -218,10 +218,11 @@ def test_audit_d_score_arithmetic(tmp_path):
 
 def test_audit_d_real_sheet_waits_for_the_waves_and_the_pin():
     df = pd.DataFrame({"arm": ["cg_ui"]})
-    ok = {"lexicon_sha256": common.STUDY_LEXICON_SHA256, "missing": []}
+    waves = list(common.WAVES)
+    ok = {"lexicon_sha256": common.STUDY_LEXICON_SHA256, "missing": [], "waves": waves}
     assert audit_d.sheet_problems(df, ok, common.Mode()) == []
-    probs = audit_d.sheet_problems(df, {"lexicon_sha256": "x", "missing": [{"arm": "cg_ui"}]},
-                                   common.Mode())
+    probs = audit_d.sheet_problems(df, {"lexicon_sha256": "x", "missing": [{"arm": "cg_ui"}],
+                                        "waves": waves}, common.Mode())
     assert len(probs) == 2
     assert audit_d.sheet_problems(df, {}, common.Mode(synthetic="planted")) == []
 
@@ -343,3 +344,17 @@ def test_synthetic_audit_d_sheet_and_score(tmp_path):
     assert res.returncode == 0, res.stdout[-2000:] + res.stderr[-2000:]
     score = json.loads((tmp_path / "results" / "planted" / "audit_d_score.json").read_text())
     assert score["passes"] and score["signed_by"] == "Tester" and score["precision"] == 1.0
+
+
+def test_audit_d_sheet_waits_only_for_open_cells():
+    from types import SimpleNamespace
+    real = SimpleNamespace(synthetic=False)
+    base = {"lexicon_sha256": common.STUDY_LEXICON_SHA256, "waves": list(common.WAVES)}
+    cell = {"arm": "gm_ui", "item_id": "b2b_23", "wave": 3}
+    settled = {**cell, "answered": False, "pending": 0, "error_answers": 1}
+    assert audit_d.sheet_problems(None, {**base, "missing": [], "tallies": []}, real) == []
+    assert audit_d.sheet_problems(None, {**base, "missing": [cell], "tallies": [settled]}, real) == []
+    assert audit_d.sheet_problems(None, {**base, "missing": [cell], "tallies": []}, real)
+    assert audit_d.sheet_problems(None, {**base, "missing": [cell],
+                                         "tallies": [{**settled, "pending": 1}]}, real)
+    assert audit_d.sheet_problems(None, {**base, "waves": [1, 2], "missing": [], "tallies": []}, real)

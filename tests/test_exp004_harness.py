@@ -106,6 +106,7 @@ def test_error_answer_detection():
     assert answers.is_error_answer("Sorry, something went wrong. Please try your request again.")
     assert answers.is_error_answer("   ")
     assert answers.is_error_answer("I encountered an error doing what you asked. Could you try again?")
+    assert answers.is_error_answer("I seem to be encountering an error. Can I try something else for you?")
     assert not answers.is_error_answer("Something went wrong with legacy tools, so try Acmeflow. " * 10)
     assert not answers.is_error_answer("Acmeflow and Zentrik are the usual picks.")
 

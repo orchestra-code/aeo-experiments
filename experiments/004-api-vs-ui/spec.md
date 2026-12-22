@@ -478,12 +478,14 @@ row under the buyer's-other-system rule. The calls are in `r2_changes.csv`.
 
 These are not deviations. They are recorded because they change how the results read.
 
-1. **One `gm_ui` answer in wave 1 is truncated.** It is one sentence (114 characters) that
-   stops mid-clause, with 8 sources attached, so it looks cut off in the scrape rather than
-   an error message. The frozen rules resubmit only failed tasks and the app's error
-   messages, and redrawing this one answer would be selective, so it is kept as collected
-   (Jim Wrubel, 2026-11-06). It has no brands, which lowers both the UI's own overlap and
-   the API's overlap with the UI for that prompt.
+1. **Three `gm_ui` answers are truncated, one in each wave.** Wave 1's is one sentence
+   (114 characters) that stops mid-clause, with 8 sources attached, so it looks cut off in
+   the scrape rather than an error message. The frozen rules resubmit only failed tasks and
+   the app's error messages, and redrawing this one answer would be selective, so it is kept
+   as collected (Jim Wrubel, 2026-11-06). Wave 2's (83 characters, on another prompt) got the
+   same ruling (2026-11-09), and so did wave 3's (473 characters with 7 sources, on a third
+   prompt; 2026-12-22). None has any brands, which lowers both the UI's own overlap and the
+   API's overlap with the UI for those prompts.
 2. **A wave takes about 3.5 hours, not the 90 minutes in §1.** `cg_api_low` ran a median
    of 13 searches per answer, with a long tail (one call took 22 minutes), as in the pilot.
    The 10:00 to 14:00 ET window applies to the start of a wave only, so nothing changes.
@@ -503,4 +505,18 @@ These are not deviations. They are recorded because they change how the results 
    distinct names waves 2 and 3 left unplaced (103 mentions). It was built and checked
    before any gap, overlap or brand comparison was computed on waves 2 or 3. Under r2, no
    arm has any unplaced name in any wave, and wave 1's brand lists are unchanged; 18 answers
-   in waves 2 and 3 gain a brand. Review and freeze record: below, at STOP 2b.
+   in waves 2 and 3 gain a brand. Review and freeze record: above, under the lexicon freeze
+   record (STOP 2b).
+2. **A third wording of the Gemini app's error message was added after collection**
+   (Jim Wrubel, 2026-12-22). One `gm_ui` answer in wave 3 is the whole text "I seem to be
+   encountering an error. Can I try something else for you?" The error detector
+   (`answers.is_error_answer`) knew only the pilot's two wordings (sketch, deviation 7), so
+   the answer was not resubmitted on the day and the frame counted it as an answer with no
+   brands. Under §1 step 3 the app's error message is not an answer, so the wording is
+   added to the detector and that cell is excluded from wave 3 as missing (§1 step 4),
+   leaving 599 answers. A resubmission now would put one answer six weeks after the rest of
+   its wave, so none was made. A scan of all 600 answers for short or error-like text found
+   no other unrecognized error message. Found by the audit's read-through of flagged
+   answers, before any gap or overlap was computed. The Audit D sheet writer refused to draw
+   while any cell was missing; it now waits only for cells whose collection is not settled
+   (a wave not yet in, or a task still pending), and the sheet was drawn from the 599.

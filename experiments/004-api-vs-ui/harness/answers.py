@@ -186,9 +186,11 @@ NORMALIZERS = {"dataforseo": from_dataforseo, "openai": from_openai, "gemini_api
 #: A UI scrape that came back with the app's error message instead of an answer
 #: (seen in the smoke run: the Gemini app's "something went wrong" notice). Such a
 #: task did not return an answer (G1); the driver resubmits it the same round.
+#: "I seem to be encountering an error" was added after collection (spec deviation 2): it
+#: first appeared in wave 3 and was not resubmitted, so that answer is missing.
 ERROR_ANSWER = re.compile(
     r"^\W*(?:sorry,?\s+)?(?:something went wrong|an error occurred|there was an error|"
-    r"i encountered an error|"
+    r"i encountered an error|i seem to be encountering an error|"
     r"i(?:'|’)m having a hard time fulfilling your request|network error)",
     re.I,
 )

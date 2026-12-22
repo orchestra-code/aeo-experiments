@@ -164,8 +164,17 @@ def sheet_problems(df: pd.DataFrame, meta: dict, mode: Mode) -> list[str]:
     problems = []
     if meta.get("lexicon_sha256") != common.STUDY_LEXICON_SHA256:
         problems.append("the frame was not built with the pinned study lexicon")
-    if meta.get("missing"):
-        problems.append(f"{len(meta['missing'])} answers are still missing (all three waves first)")
+    if sorted(meta.get("waves", [])) != sorted(common.WAVES):
+        problems.append("not every wave is in the frame (all three waves first)")
+    # A cell whose collection is settled with no answer (error answers or failed attempts
+    # used up, nothing pending) is excluded under spec §1 step 4 and does not block the
+    # sheet; a cell with no ledger record, or with a task still pending, does.
+    cell = lambda r: (r.get("arm"), r.get("item_id"), r.get("wave"))  # noqa: E731
+    settled = {cell(t) for t in meta.get("tallies", [])
+               if not t.get("answered") and not t.get("pending")}
+    open_cells = [m for m in meta.get("missing", []) if cell(m) not in settled]
+    if open_cells:
+        problems.append(f"{len(open_cells)} answers are still missing (all three waves first)")
     return problems
 
 
