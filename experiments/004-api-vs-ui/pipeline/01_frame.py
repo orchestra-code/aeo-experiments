@@ -12,8 +12,8 @@ pilot's, re-normalizes every response with ``harness/answers.py`` and extracts b
   answers not yet cached (paid; it writes ``brand_candidates_main.jsonl``, which the
   study's cost guard counts). The Haiku pass reads the same text the lexicon reads.
 
-The lexicon is pinned by sha256: 004's v1 (``exp004.LEXICON_V1_SHA256``, spec §5) unless
-``--lexicon PATH --lexicon-sha256 SHA`` names an extended one. The frame holds no answer
+The lexicon is pinned by sha256: shared release r2 (``exp004.LEXICON_R2_SHA256``, spec
+deviation 1) unless ``--lexicon PATH --lexicon-sha256 SHA`` names an extended one. The frame holds no answer
 text and no search query text, only derived fields; it is gitignored all the same, since
 it names brands and domains.
 

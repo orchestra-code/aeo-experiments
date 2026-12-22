@@ -447,6 +447,33 @@ rule, because its product row counts, although one answer names only the company
 
 Waves 2 and 3 are checked against the same 2% limit before the model runs.
 
+### Second freeze: shared release r2 (STOP 2b)
+
+Waves 2 and 3 failed that check, so the lexicon was extended once more (deviation 1).
+Frozen 2026-12-22, after all three waves were in and before any gap, overlap or brand
+comparison was computed on waves 2 or 3.
+
+`000-shared-lexicon/data/raw/releases/r2.csv` (gitignored: it names brands), sha256
+`c62402879bd2f788b7454ad269b9023403d51751f949ba5dfec5022e018c8f47`, 1,604 rows. It is r1
+(this study's v1, unchanged) plus 91 rows for the 96 distinct names that waves 2 and 3 left
+unplaced. 27 rows keep a brand; seven of them add a platform name, a product line or a
+former name to a brand the lexicon already counted. 64 rows drop a name. Most of them are
+the buyer's other systems named around the category (core banking platforms in the e-signature
+answer, warehouse software in the ERP answer, SIEMs in the identity answer, hotel property
+management systems in the helpdesk answer), customers named as a vendor's references, and
+implementation partners. Curation did not read arm labels. Names the lexicon cannot place,
+waves 1 to 3: 0.0% in every arm. Wave 1's brand lists are unchanged; 18 answers in waves 2
+and 3 gain a brand, and none loses one. The pin is `exp004.LEXICON_R2_SHA256`.
+
+Review by Jim Wrubel: all 91 new rows, with a call recorded on each, including the 18
+flagged rows. He agreed with every proposed decision. The flagged calls that most affect
+reading the results: four general tools offered as a "no-code alternative" to a warehouse
+(a spreadsheet-database, a workspace tool, a no-code database and an operational database)
+are kept in the warehouse category, on the same reasoning as the all-in-one keeps at STOP 2.
+A workspace tool offered as a do-it-yourself hiring tracker is kept, as the database tool
+was at STOP 2. A hotel property management system offered once as an option stays a drop
+row under the buyer's-other-system rule. The calls are in `r2_changes.csv`.
+
 ## Observations during collection
 
 These are not deviations. They are recorded because they change how the results read.
@@ -463,4 +490,17 @@ These are not deviations. They are recorded because they change how the results 
 
 ## Deviations from the frozen spec
 
-(none yet)
+1. **The lexicon was extended a second time, after waves 2 and 3** (agreed with Jim Wrubel on
+   2026-11-09, carried out 2026-12-21). §5 checks waves 2 and 3 against the 2% limit before
+   the model runs, but says nothing about what happens when they fail. They failed: wave 2
+   left 3.5% (`cg_ui`), 4.2% (`gm_ui`) and 7.2% (`gm_api_plain`) of Haiku names unplaced;
+   wave 3 left 4.3% (`cg_api_low`), 5.0% (`cg_ui`), 4.2% (`gm_api_plain`) and 5.0% (`gm_ui`).
+   Missing names bias the comparison toward equivalence (009, deviation 7), so we extended
+   the lexicon once more, under the same rules and the same blindness to arm as at STOP 2,
+   rather than run the model on a lexicon known to miss names. The extension is cut as
+   release r2 of the shared lexicon (`000-shared-lexicon`), r1 being this study's v1
+   unchanged, so later studies on the same prompts inherit it. r2 adds 91 rows for the 96
+   distinct names waves 2 and 3 left unplaced (103 mentions). It was built and checked
+   before any gap, overlap or brand comparison was computed on waves 2 or 3. Under r2, no
+   arm has any unplaced name in any wave, and wave 1's brand lists are unchanged; 18 answers
+   in waves 2 and 3 gain a brand. Review and freeze record: below, at STOP 2b.
