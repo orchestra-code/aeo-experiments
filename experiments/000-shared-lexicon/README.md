@@ -36,3 +36,4 @@ checkout under `experiments/000-shared-lexicon/data/raw/releases/` (gitignored):
 |---|---|---|---|---|---|
 | r1 | 2026-11-17 | `89aa6ac0b401e7826a6506c2fc847927cc7e18b1bf178482e3d504e9869e0089` | 1,513 | 004's frozen v1, unchanged (011 v1 plus 60 rows from 004's wave 1) | Jim Wrubel (004 STOP 2, 2026-11-06) |
 | r2 | 2026-12-22 | `c62402879bd2f788b7454ad269b9023403d51751f949ba5dfec5022e018c8f47` | 1,604 | r1 plus 91 rows from 004's waves 2 and 3 (004 deviation 1) | Jim Wrubel (004 STOP 2b, 2026-12-22) |
+| r3 | 2026-12-23 | `a79738cffadc76b53bd6a0b484bd0fa5044edd628a67e7c11fa42f470fda7d13` | 1,605 | r2 plus one keep row and one alias from 004's Audit D (004 deviation 3) | Jim Wrubel (004 Audit D, 2026-12-23) |
