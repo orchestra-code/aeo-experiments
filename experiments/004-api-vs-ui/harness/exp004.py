@@ -62,6 +62,9 @@ LEXICON_V1_SHA256 = "89aa6ac0b401e7826a6506c2fc847927cc7e18b1bf178482e3d504e9869
 #: (= v1 above, unchanged) plus 91 rows for waves 2 and 3. Gitignored: it names brands.
 LEXICON_R2 = MAIN / "experiments" / "000-shared-lexicon" / "data" / "raw" / "releases" / "r2.csv"
 LEXICON_R2_SHA256 = "c62402879bd2f788b7454ad269b9023403d51751f949ba5dfec5022e018c8f47"
+# r3 = r2 plus two Audit D calls (deviation 3)
+LEXICON_R3 = MAIN / "experiments" / "000-shared-lexicon" / "data" / "raw" / "releases" / "r3.csv"
+LEXICON_R3_SHA256 = "a79738cffadc76b53bd6a0b484bd0fa5044edd628a67e7c11fa42f470fda7d13"
 
 #: Sibling experiments whose committed code 004 reuses (read from this checkout).
 EXP009 = EXP.parent / "009-claude-model-fidelity"

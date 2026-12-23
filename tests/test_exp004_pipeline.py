@@ -84,6 +84,46 @@ def test_stripping_changes_the_extracted_brands():
     assert common.extract(text, patterns) == ["Acmeflow", "Zentrik", "Quillo"]
 
 
+CG_PROSE = ("My shortlist would be **Acmeflow** and **Zentrik**.\n\n"
+            "![Acmeflow pricing | Quillo Reviews](https://images.example/a.png)\n\n"
+            "I can make a more precise recommendation if I understand your setup.")
+CG_FORM = ("**1\\. What payroll system do you currently use?**\n\nQuillo\n\nOther\n\n---\n\n"
+           "**2\\. Anything else?** \\(Optional)\n\n"
+           "[Textarea placeholder: e\\.g\\. We use Quillo for payroll\\.\\.\\.] (Current value unavailable.)\n\n"
+           "[Find our best-fit HRIS options]\n\n"
+           "With those answers, I can narrow this down to the best two.")
+
+
+def test_chatgpt_form_and_images_are_stripped():
+    text = f"{CG_PROSE}\n\n{CG_FORM}"
+    out = answers.brand_text("cg_ui", text)
+    assert "Quillo" not in out and "Acmeflow" in out
+    assert out.startswith("My shortlist") and out.endswith("the best two.")  # lead-in and close kept
+    assert "I can make a more precise recommendation" in out
+    assert answers.brand_text("cg_ui", text, keep_markup=True) == text  # R6
+    assert answers.brand_text("cg_api_plain", text) == text  # API arms are never stripped
+    assert answers.has_chatgpt_form(text) and not answers.has_chatgpt_form(CG_PROSE)
+
+
+def test_chatgpt_form_stops_at_the_answer_body():
+    # a bolded numbered recommendation list, then an unnumbered form after a heading
+    body = ("**1\\. Acmeflow**\n\nGood fit.\n\n---\n\n**2\\. Zentrik**\n\nAlso good.\n\n"
+            "## One question before narrowing this down\n\n"
+            "**Which system do you use today?**\n\nQuillo\n\nOther\n\n[Submit]")
+    out = answers.strip_chatgpt_app_elements(body)
+    assert "Acmeflow" in out and "Zentrik" in out and "## One question" in out
+    assert "Quillo" not in out and "[Submit]" not in out
+    # a long prose sentence also ends the walk back
+    prose = ("**Acmeflow** is the recommendation for a team of your size and budget overall.\n\n"
+             "Some neutral option\n\n[Get my shortlist]")
+    assert answers.chatgpt_form_span(prose.splitlines()) is None  # bold lead-in prose is not a question
+
+
+def test_chatgpt_scorecard_without_a_question_is_left_alone():
+    card = "## 5\\. Scorecard\n\nEnter scores after each demo.\n\n# / 5\n\n[Reset scores]"
+    assert answers.strip_chatgpt_app_elements(card) == card
+
+
 # ---------------------------------------------------------------- TOST and Holm
 
 

@@ -246,6 +246,67 @@ def app_markup_tags(text: str) -> list[str]:
     return [m.group(1) for m in _ANY_COMPONENT.finditer(text or "") if not m.group(0).startswith("</")]
 
 
+# ---------------------------------------------------------------- ChatGPT app elements
+# The ChatGPT web app's scrape returns the same kinds of interface element as plain markdown,
+# not tags (deviation 3), found at Audit D:
+#   - a clarifying-question form after the answer prose: bold questions (usually numbered),
+#     option lines, ``---`` separators, "Select all that apply.", optional
+#     ``[Textarea placeholder: ...]`` lines, closed by one button line such as
+#     ``[Submit answers]`` or ``[Refine my CRM recommendations]``. 111 of 120 ``cg_ui``
+#     answers; its options and placeholders name the buyer's systems.
+#   - images, ``![caption](url)``, in every ``cg_ui`` answer; the caption is the source
+#     page's title.
+# The form runs from the button back over form lines only, and stops at the first heading,
+# image, list item, table row or prose sentence (a line over 80 characters ending in "." or
+# ":" that is not a question); it starts at the topmost question (a line bold from start to
+# end) in that run. A button with no question above it (one interactive scorecard) is not a
+# form and is left alone. The lead-in sentence before the form and the closing sentence
+# after the button are prose and are kept.
+
+_BUTTON = re.compile(r"^\[(?!Textarea)[^\]\n]+\]\s*$")
+_FORM_STOP = re.compile(r"^\s*(#|!\[|[-*+]\s|\d+[.)]\s|\|)")
+_IMAGE = re.compile(r"!\[[^\]]*\](?:\([^)\s]*\))?")
+#: A form question: bold from start to end, optionally followed by "(Optional)".
+_FORM_QUESTION = re.compile(r"^\*\*[^*]+\*\*(?:\s*\\?\(Optional\))?$")
+
+
+def chatgpt_form_span(lines: list[str]) -> tuple[int, int] | None:
+    """(first, last) line index of the ChatGPT app's question form, or None."""
+    buttons = [i for i, line in enumerate(lines) if _BUTTON.match(line)]
+    if not buttons:
+        return None
+    end, start = buttons[-1], None
+    for i in range(end - 1, -1, -1):
+        line = lines[i].strip()
+        question = bool(_FORM_QUESTION.match(line))
+        if _FORM_STOP.match(line) or (not question and len(line) > 80 and line[-1] in ".:"):
+            break
+        if question:
+            start = i
+    return (start, end) if start is not None else None
+
+
+def strip_chatgpt_app_elements(text: str) -> str:
+    """The answer without the ChatGPT app's question form and image captions."""
+    if not text:
+        return ""
+    lines = text.splitlines()
+    span = chatgpt_form_span(lines)
+    if span:
+        lines = lines[:span[0]] + lines[span[1] + 1:]
+    return _IMAGE.sub("", "\n".join(lines)).rstrip()
+
+
+def has_chatgpt_form(text: str) -> bool:
+    return chatgpt_form_span((text or "").splitlines()) is not None
+
+
 def brand_text(arm: str, text: str, keep_markup: bool = False) -> str:
-    """The text brand extraction reads: ``gm_ui`` without app markup unless R6 keeps it."""
-    return text if keep_markup or arm != "gm_ui" else strip_app_markup(text)
+    """The text brand extraction reads: the UI arms without app elements unless R6 keeps them."""
+    if keep_markup:
+        return text
+    if arm == "gm_ui":
+        return strip_app_markup(text)
+    if arm == "cg_ui":
+        return strip_chatgpt_app_elements(text)
+    return text

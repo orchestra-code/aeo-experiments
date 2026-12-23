@@ -59,10 +59,10 @@ H_POS_MIN = 0.10          # spec §4
 WAVES = exp004.STUDY_WAVES
 #: The lexicon the confirmatory model must use. v3 failed §5's coverage check after wave 1,
 #: so 004's v1 was frozen 2026-11-06 at STOP 2; v1 then failed the same check on waves 2
-#: and 3, so this is shared release r2 (v1 plus 91 rows), frozen 2026-12-22 at STOP 2b
-#: (spec deviation 1).
-STUDY_LEXICON = exp004.LEXICON_R2
-STUDY_LEXICON_SHA256 = exp004.LEXICON_R2_SHA256
+#: and 3, so shared release r2 (v1 plus 91 rows) was frozen 2026-12-22 at STOP 2b (spec
+#: deviation 1). Audit D added two calls: release r3, 2026-12-23 (spec deviation 3).
+STUDY_LEXICON = exp004.LEXICON_R3
+STUDY_LEXICON_SHA256 = exp004.LEXICON_R3_SHA256
 PILOT_SEED = exp004.SEED  # 20261105, the pilot report's bootstrap seed
 
 # ------------------------------------------------------------------ arms

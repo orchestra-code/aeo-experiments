@@ -68,7 +68,8 @@ def audit_a(df: pd.DataFrame, meta: dict) -> tuple[pd.DataFrame, list[str]]:
             row |= {"empty": int(g["empty"].sum()), "no_search": int((~g["searched"].astype(bool)).sum()),
                     "no_citations": int((g["n_cited"] == 0).sum()), "no_brands": int((g["n_brands"] == 0).sum()),
                     "question_only": int(g["question_only"].astype(bool).sum()),
-                    "markup": int((g["markup_tags"] > 0).sum()), "markup_left": int((g["markup_left"] > 0).sum())}
+                    "markup": int((g["markup_tags"] > 0).sum()), "markup_left": int((g["markup_left"] > 0).sum()),
+                    "app_form": int(g["app_form"].astype(bool).sum()) if "app_form" in g else 0}
             rows.append(row)
             for r in g.itertuples():
                 why = [w for w, hit in (("empty", r.empty), ("no brands", r.n_brands == 0),
@@ -98,7 +99,9 @@ AUDIT_B = """\
   labelled source blocks, link targets and links whose text is a domain removed, in
   first-mention order (`common.extract`: 010's `extract_new` over 009's `lexicon_extract`).
   For `gm_ui` the Gemini app's follow-up, chip and media components are stripped first
-  (`harness/answers.py`, `strip_app_markup`); R6 keeps them (`brands_markup`).
+  (`harness/answers.py`, `strip_app_markup`); for `cg_ui` the ChatGPT app's question form
+  and image captions (`strip_chatgpt_app_elements`, deviation 3). R6 keeps both
+  (`brands_markup`).
 - **Cited**: DataForSEO `sources` plus inline links (UI), `url_citation` annotations
   (OpenAI), grounding chunks referenced by a support (Gemini API; the domain comes from the
   chunk's `web.domain` or `web.title`, since its URIs are redirect links).

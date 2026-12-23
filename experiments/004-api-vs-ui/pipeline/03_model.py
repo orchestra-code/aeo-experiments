@@ -359,13 +359,16 @@ def robustness(ctx: Ctx) -> dict:
     ctx.say("\n### R5: category-level cluster bootstrap\n")
     ctx.say(verdict_table(gaps("R5", cluster_cols=("category", "category"))))
 
-    ctx.say("\n### R6: `gm_ui` with the Gemini app's follow-up chip markup kept\n")
-    changed = int(((df["arm"] == "gm_ui") & (df["brands"].map(tuple) != df["brands_markup"].map(tuple))).sum())
-    info["r6_changed_brand_sets"] = changed
-    ctx.say(f"{changed} of {int((df['arm'] == 'gm_ui').sum())} `gm_ui` brand sets change when the "
-            "markup is kept. ChatGPT arms have no such markup, so R6 is the Gemini arm only.\n")
-    ctx.say(verdict_table(gaps("R6", df.assign(brands=df["brands_markup"]),
-                               arms=PLATFORMS["gemini"].primary)))
+    ctx.say("\n### R6: UI answers with the apps' interface elements kept\n")
+    diff = df["brands"].map(tuple) != df["brands_markup"].map(tuple)
+    info["r6_changed_brand_sets"] = int((diff & (df["arm"] == "gm_ui")).sum())
+    info["r6_changed_brand_sets_cg_ui"] = int((diff & (df["arm"] == "cg_ui")).sum())
+    ctx.say(f"{info['r6_changed_brand_sets']} of {int((df['arm'] == 'gm_ui').sum())} `gm_ui` brand sets "
+            "change when the Gemini app's follow-up, chip and media markup is kept, and "
+            f"{info['r6_changed_brand_sets_cg_ui']} of {int((df['arm'] == 'cg_ui').sum())} `cg_ui` brand "
+            "sets when the ChatGPT app's question form and image captions are kept "
+            "(deviation 3).\n")
+    ctx.say(verdict_table(gaps("R6", df.assign(brands=df["brands_markup"]))))
 
     ctx.say("\n### R7: answers with no search excluded (UI answers included)\n")
     info["r7_excluded"] = df[~df["searched"].astype(bool)].groupby("arm").size().to_dict()
@@ -453,6 +456,8 @@ def pilot_check(df: pd.DataFrame) -> int:
     changed = int(((df["arm"] == "gm_ui") & (df["brands"].map(tuple) != df["brands_markup"].map(tuple))).sum())
     print(f"  gm_ui brand sets changed by stripping the app markup: {changed} of "
           f"{int((df['arm'] == 'gm_ui').sum())}")
+    print("  cg_ui answers read whole: the pilot report predates the ChatGPT app-element "
+          "stripping (deviation 3)")
     return 0 if ok else 2
 
 

@@ -520,3 +520,43 @@ These are not deviations. They are recorded because they change how the results 
    answers, before any gap or overlap was computed. The Audit D sheet writer refused to draw
    while any cell was missing; it now waits only for cells whose collection is not settled
    (a wave not yet in, or a task still pending), and the sheet was drawn from the 599.
+3. **ChatGPT app interface elements are stripped before extraction, and Audit D added two
+   lexicon calls (release r3)** (Jim Wrubel, 2026-12-23). The arm-blind Audit D sheet was
+   reviewed on r2 and passed (precision 0.967, recall 0.989 on 182 extracted brands), but
+   the reviewer found two kinds of error:
+   - **Names from the app's question form.** Most `cg_ui` answers end in a clarifying-question
+     form, delivered as plain markdown rather than tags: bold questions, option lines,
+     sometimes a free-text box with example text, and one button ("Submit answers", "Refine my
+     CRM recommendations"). Its options name the buyer's current systems (an ERP, a payroll
+     provider), and the lexicon counted them. Every `cg_ui` answer also carries images whose
+     captions are source-page titles, and one caption put a brand on the list. A scan of all
+     599 answers found the form in 111 of 120 `cg_ui` answers and in no other arm, so left in
+     it would inflate the UI's brand sets on the ChatGPT side only. Audit B already strips the
+     Gemini app's chip forms and images as interface, not answer prose; the ChatGPT app's
+     equivalents went unseen because they are not tags. They are now stripped for `cg_ui` by
+     the same principle (`answers.strip_chatgpt_app_elements`): the form from its first
+     question through its button, found by walking back from the button over form lines only,
+     and image captions. Lead-in and closing sentences are kept. Every line removed inside a
+     form was read and is a question, an option, a placeholder or a button. The Haiku pass
+     reads the stripped text too. R6 now keeps the interface elements in both UI arms. 20 of
+     120 `cg_ui` brand sets change, 31 brand mentions in all; no other arm changes.
+   - **Two products excluded as out of category.** Two vendors whose usual product the lexicon
+     excludes in a category now sell a product in it, and the answers present those products
+     as options: a compliance-automation product from an HRIS vendor ("a newer option") and a
+     CRM from a construction-software vendor. Release r3 of the shared lexicon
+     (`000-shared-lexicon/data/raw/releases/r3.csv`, sha256
+     `a79738cffadc76b53bd6a0b484bd0fa5044edd628a67e7c11fa42f470fda7d13`, 1,605 rows) is r2
+     plus one new keep row and one alias added to an existing keep row. The bare company
+     names stay drop rows, as in r2. A scan of all 599 answers for drop-row names on a line
+     that calls them new, newer, recently launched and the like found no other case. The
+     calls are in `r3_changes.csv`. Names the lexicon cannot place: 0.0% in every arm and
+     wave.
+
+   §2 says a failed Audit D refines the lexicon, is logged and is re-checked. This one passed,
+   but the form names are a systematic error confined to one arm, so it was fixed anyway. The
+   re-check scores the same 30 answers (the seeded draw is unchanged, since the frame still
+   holds 599 rows) with the reviewer's notes carried over. Every brand list that changed is
+   one the reviewer had flagged, and each now matches the reviewer's call. Strictly, a fresh
+   draw is the cleaner re-check, since the fix was found on these 30; the same sample was kept
+   because the gate passed before the fix and the stripping applies a rule Audit B already
+   states. Found and fixed before any gap or overlap was computed.

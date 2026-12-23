@@ -5,15 +5,16 @@ pilot's, re-normalizes every response with ``harness/answers.py`` and extracts b
 
 - ``brands``: 010's ``extract_new`` (009's ``lexicon_extract`` after citation links are
   removed) with the prompt category's lexicon aliases, in first-mention order. For
-  ``gm_ui`` the Gemini app's follow-up and chip markup is stripped first (Audit B).
-- ``brands_markup``: the same with the markup kept (R6). Equal to ``brands`` off ``gm_ui``.
+  ``gm_ui`` the Gemini app's follow-up and chip markup is stripped first, and for ``cg_ui``
+  the ChatGPT app's question form and image captions (Audit B, deviation 3).
+- ``brands_markup``: the same with all of it kept (R6). Equal to ``brands`` on the API arms.
 - ``brands_all``: ``brands`` plus every Haiku name the lexicon cannot place (R4), or null
   when the Haiku cache has no entry for the answer. ``--haiku`` runs 009's Haiku pass on
   answers not yet cached (paid; it writes ``brand_candidates_main.jsonl``, which the
   study's cost guard counts). The Haiku pass reads the same text the lexicon reads.
 
-The lexicon is pinned by sha256: shared release r2 (``exp004.LEXICON_R2_SHA256``, spec
-deviation 1) unless ``--lexicon PATH --lexicon-sha256 SHA`` names an extended one. The frame holds no answer
+The lexicon is pinned by sha256: shared release r3 (``exp004.LEXICON_R3_SHA256``, spec
+deviations 1 and 3) unless ``--lexicon PATH --lexicon-sha256 SHA`` names an extended one. The frame holds no answer
 text and no search query text, only derived fields; it is gitignored all the same, since
 it names brands and domains.
 
@@ -183,7 +184,10 @@ def build(mode: Mode, args) -> tuple[pd.DataFrame, dict]:
     if not raw_rows:
         raise SystemExit(f"no answers found under {mode.raw}")
 
-    texts = [answers.brand_text(r["arm"], r["norm"]["answer_text"]) for r in raw_rows]
+    # The pilot report predates deviation 3: its reproduction reads cg_ui answers whole.
+    texts = [answers.brand_text(r["arm"], r["norm"]["answer_text"],
+                                keep_markup=bool(mode.pilot) and r["arm"] == "cg_ui")
+             for r in raw_rows]
     cache_path = (mode.raw / "brand_candidates_main.jsonl") if not mode.pilot else (
         mode.raw / "brand_candidates.jsonl")
     hk = pd.DataFrame({"category": [categories[r["item_id"]] for r in raw_rows], "answer_text": texts})
@@ -210,7 +214,7 @@ def build(mode: Mode, args) -> tuple[pd.DataFrame, dict]:
             "platform": common.platform_of(r["arm"]), "category": cat, "intent": "b2b",
             "model": model, "model_ok": bool(model_ok),
             "brands": brands, "n_brands": len(brands),
-            "brands_markup": common.extract(raw_text, pats) if r["arm"] == "gm_ui" else brands,
+            "brands_markup": common.extract(raw_text, pats) if r["arm"] in ("gm_ui", "cg_ui") else brands,
             "brands_all": (common.brands011.with_unplaced(brands, names, pats)
                            if names is not None else None),
             "n_haiku_names": len([x for x in names if x.strip()]) if names is not None else None,
@@ -225,6 +229,7 @@ def build(mode: Mode, args) -> tuple[pd.DataFrame, dict]:
             "question_only": report.question_only({"answer_text": raw_text, "brands": brands}),
             "markup_tags": len(answers.app_markup_tags(raw_text)),
             "markup_left": len(answers.app_markup_tags(text)),
+            "app_form": answers.has_chatgpt_form(raw_text) if r["arm"] == "cg_ui" else False,
             "reasoning_effort": n.get("reasoning_effort"),
             "domain_source": n.get("domain_source"),
             "pilot_prompt": r["item_id"] in PILOT_ITEMS,
