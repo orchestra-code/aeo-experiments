@@ -1,0 +1,659 @@
+[
+ {
+  "test": "H1 ChatGPT, size-matched shortlist (20 repeats)",
+  "kind": "margin",
+  "estimate": 0.34203550915852166,
+  "lo": 0.3024622942067295,
+  "hi": 0.3785384476584808,
+  "p": 0.0,
+  "verdict": "SUPPORTED",
+  "item": "3"
+ },
+ {
+  "test": "H1 Claude API, size-matched shortlist (20 repeats)",
+  "kind": "margin",
+  "estimate": 0.16974706547256754,
+  "lo": 0.09984802157596277,
+  "hi": 0.2375610426961025,
+  "p": 0.0505,
+  "verdict": "SMALLER",
+  "item": "3"
+ },
+ {
+  "test": "H1 ChatGPT, chance-corrected",
+  "kind": "margin",
+  "estimate": 0.2953304320845038,
+  "lo": 0.18975605611511503,
+  "hi": 0.3792140441815732,
+  "p": 0.003,
+  "verdict": "SUPPORTED",
+  "detail": "between R 0.55, between retrieved third party 0.15 (119 pairs)",
+  "item": "4"
+ },
+ {
+  "test": "H1 Claude API, chance-corrected",
+  "kind": "margin",
+  "estimate": 0.19194048807039832,
+  "lo": 0.07484627396052329,
+  "hi": 0.28889412015840127,
+  "p": 0.0975,
+  "verdict": "SMALLER",
+  "detail": "between R 0.48, between retrieved third party 0.13 (120 pairs)",
+  "item": "4"
+ },
+ {
+  "test": "H1 ChatGPT, automatic vendor labels",
+  "kind": "margin",
+  "estimate": 0.3964409733909785,
+  "lo": 0.36296307627861035,
+  "hi": 0.4295153304064141,
+  "p": 0.0,
+  "verdict": "SUPPORTED",
+  "item": "5"
+ },
+ {
+  "test": "H1 Claude API, automatic vendor labels",
+  "kind": "margin",
+  "estimate": 0.2779128174666986,
+  "lo": 0.2303039877433842,
+  "hi": 0.32761223303341447,
+  "p": 0.0,
+  "verdict": "SUPPORTED",
+  "item": "5"
+ },
+ {
+  "item": "5",
+  "test": "H_pos ChatGPT, third party, automatic labels",
+  "kind": "control",
+  "estimate": 0.2899490662139219,
+  "lo": 0.24767820913651029,
+  "hi": 0.32886599211259915,
+  "p": null,
+  "verdict": "PASS"
+ },
+ {
+  "item": "5",
+  "test": "H_pos Gemini, third party, automatic labels",
+  "kind": "control",
+  "estimate": 0.15950926713383048,
+  "lo": 0.09971018855764105,
+  "hi": 0.22285263894585527,
+  "p": null,
+  "verdict": "PASS"
+ },
+ {
+  "item": "5",
+  "test": "H_pos Claude API, third party, automatic labels",
+  "kind": "control",
+  "estimate": 0.44621446664790315,
+  "lo": 0.40299805306267233,
+  "hi": 0.48849520880282216,
+  "p": null,
+  "verdict": "PASS"
+ },
+ {
+  "test": "H1 ChatGPT, all named brands",
+  "kind": "margin",
+  "estimate": 0.3390011980130691,
+  "lo": 0.3044414243851034,
+  "hi": 0.3754036140938891,
+  "p": 0.0,
+  "verdict": "SUPPORTED",
+  "item": "6"
+ },
+ {
+  "test": "H1 Claude API, all named brands",
+  "kind": "margin",
+  "estimate": 0.20779386263257227,
+  "lo": 0.1599463890481053,
+  "hi": 0.2581621146398984,
+  "p": 0.0,
+  "verdict": "SUPPORTED",
+  "item": "6"
+ },
+ {
+  "test": "H3, all named brands",
+  "kind": "eq",
+  "estimate": 0.14961767179740415,
+  "lo": 0.12669336543711252,
+  "hi": 0.17004060291317363,
+  "p": 0.9995,
+  "verdict": "REAL",
+  "band": 0.1,
+  "item": "6"
+ },
+ {
+  "test": "H3b, all named brands",
+  "kind": "eq",
+  "estimate": 0.0792595170373912,
+  "lo": 0.060976825559842615,
+  "hi": 0.09778728093067382,
+  "p": 0.035,
+  "verdict": "NEGLIGIBLE",
+  "band": 0.1,
+  "item": "6"
+ },
+ {
+  "test": "H5, all named brands",
+  "kind": "eq",
+  "estimate": 0.2784499040203908,
+  "lo": 0.2297380470717083,
+  "hi": 0.3293483797043819,
+  "p": 1.0,
+  "verdict": "REAL",
+  "band": 0.1,
+  "item": "6"
+ },
+ {
+  "test": "H1 ChatGPT, mention set M",
+  "kind": "margin",
+  "estimate": 0.37362578804869545,
+  "lo": 0.3377077235910593,
+  "hi": 0.40942357852041916,
+  "p": 0.0,
+  "verdict": "SUPPORTED",
+  "item": "10"
+ },
+ {
+  "test": "H1 Claude API, mention set M",
+  "kind": "margin",
+  "estimate": 0.29606273748888345,
+  "lo": 0.24770694462924045,
+  "hi": 0.3459850237289803,
+  "p": 0.0,
+  "verdict": "SUPPORTED",
+  "item": "10"
+ },
+ {
+  "test": "H3, mention set M",
+  "kind": "eq",
+  "estimate": 0.1127661280952863,
+  "lo": 0.08937150528949181,
+  "hi": 0.1357929207496049,
+  "p": 0.8105,
+  "verdict": "REAL",
+  "band": 0.1,
+  "item": "10"
+ },
+ {
+  "test": "H3b, mention set M",
+  "kind": "eq",
+  "estimate": 0.0661217474963437,
+  "lo": 0.04785235434682282,
+  "hi": 0.08526585105031419,
+  "p": 0.002,
+  "verdict": "NEGLIGIBLE",
+  "band": 0.1,
+  "item": "10"
+ },
+ {
+  "test": "H5, mention set M",
+  "kind": "eq",
+  "estimate": 0.23981360858710477,
+  "lo": 0.20446448284272403,
+  "hi": 0.2806629873010861,
+  "p": 1.0,
+  "verdict": "REAL",
+  "band": 0.1,
+  "item": "10"
+ },
+ {
+  "test": "H1 ChatGPT, pairs where both have a retrieved third-party site",
+  "kind": "margin",
+  "estimate": 0.38451946681539223,
+  "lo": 0.35248702397473675,
+  "hi": 0.41643974031492365,
+  "p": 0.0,
+  "verdict": "SUPPORTED",
+  "item": "7"
+ },
+ {
+  "test": "H1 Claude API, pairs where both have a retrieved third-party site",
+  "kind": "margin",
+  "estimate": 0.2863442904572655,
+  "lo": 0.23500926391844695,
+  "hi": 0.3426550428210761,
+  "p": 0.0,
+  "verdict": "SUPPORTED",
+  "item": "7"
+ },
+ {
+  "test": "H7 ChatGPT, answers citing a third-party site",
+  "kind": "eq",
+  "estimate": 0.006160646493286848,
+  "lo": -0.03132876186589717,
+  "hi": 0.044388983753158064,
+  "p": 0.029,
+  "verdict": "NULL",
+  "band": 0.05,
+  "item": "7"
+ },
+ {
+  "test": "H7 Gemini, answers citing a third-party site",
+  "kind": "eq",
+  "estimate": -0.047554142056640936,
+  "lo": -0.14002792807189765,
+  "hi": 0.04011897818220348,
+  "p": 0.4825,
+  "verdict": "INCONCLUSIVE",
+  "band": 0.05,
+  "item": "7"
+ },
+ {
+  "test": "H7 Claude API, answers citing a third-party site",
+  "kind": "eq",
+  "estimate": -0.003635582343395727,
+  "lo": -0.03736592822680328,
+  "hi": 0.03048241456266835,
+  "p": 0.0145,
+  "verdict": "NULL",
+  "band": 0.05,
+  "item": "7"
+ },
+ {
+  "test": "H1 ChatGPT, intent evaluate",
+  "kind": "margin",
+  "estimate": 0.35389376851242216,
+  "lo": 0.30618951795231303,
+  "hi": 0.4059228503686379,
+  "p": 0.0,
+  "verdict": "SUPPORTED",
+  "item": "8"
+ },
+ {
+  "test": "H1 Claude API, intent evaluate",
+  "kind": "margin",
+  "estimate": 0.26231778403608175,
+  "lo": 0.19727935481960177,
+  "hi": 0.32569234152281296,
+  "p": 0.0,
+  "verdict": "SUPPORTED",
+  "item": "8"
+ },
+ {
+  "test": "H3, intent evaluate",
+  "kind": "eq",
+  "estimate": 0.12409565047623039,
+  "lo": 0.09518406869318137,
+  "hi": 0.1511009983323791,
+  "p": 0.91,
+  "verdict": "REAL",
+  "band": 0.1,
+  "item": "8"
+ },
+ {
+  "test": "H5, intent evaluate",
+  "kind": "eq",
+  "estimate": 0.16797857757099366,
+  "lo": 0.12543908423739145,
+  "hi": 0.2065245577323171,
+  "p": 0.9965,
+  "verdict": "REAL",
+  "band": 0.1,
+  "item": "8"
+ },
+ {
+  "test": "H1 ChatGPT, intent shortlist",
+  "kind": "margin",
+  "estimate": 0.4148796498905908,
+  "lo": 0.3701952010049607,
+  "hi": 0.45295768983806084,
+  "p": 0.0,
+  "verdict": "SUPPORTED",
+  "item": "8"
+ },
+ {
+  "test": "H1 Claude API, intent shortlist",
+  "kind": "margin",
+  "estimate": 0.29867117397806575,
+  "lo": 0.20250116773273769,
+  "hi": 0.38686380458420255,
+  "p": 0.0,
+  "verdict": "SUPPORTED",
+  "item": "8"
+ },
+ {
+  "test": "H3, intent shortlist",
+  "kind": "eq",
+  "estimate": 0.07656249999999998,
+  "lo": 0.03936232575007152,
+  "hi": 0.11578602962389034,
+  "p": 0.147,
+  "verdict": "REAL",
+  "band": 0.1,
+  "item": "8"
+ },
+ {
+  "test": "H5, intent shortlist",
+  "kind": "eq",
+  "estimate": 0.25246704043468227,
+  "lo": 0.19024012259180922,
+  "hi": 0.32625710883665066,
+  "p": 1.0,
+  "verdict": "REAL",
+  "band": 0.1,
+  "item": "8"
+ },
+ {
+  "test": "H6 without prompts flagged in the Audit G read (0 dropped)",
+  "kind": "positive",
+  "estimate": 0.28125,
+  "lo": 0.17857142857142858,
+  "hi": 0.38861607142857124,
+  "p": 0.0,
+  "verdict": "REAL",
+  "item": "G"
+ },
+ {
+  "test": "H6 on well-known targets only",
+  "kind": "positive",
+  "estimate": 0.49107142857142855,
+  "lo": 0.3125,
+  "hi": 0.6696428571428571,
+  "p": 0.0,
+  "verdict": "REAL",
+  "detail": "14 targets",
+  "item": "6b"
+ },
+ {
+  "test": "H6 on lesser-known targets only",
+  "kind": "positive",
+  "estimate": 0.07142857142857142,
+  "lo": 0.0,
+  "hi": 0.21428571428571427,
+  "p": 0.363,
+  "verdict": "INCONCLUSIVE",
+  "detail": "14 targets",
+  "item": "6b"
+ },
+ {
+  "item": "C",
+  "test": "H_pos_C overlap on cited URLs (below 0.30)",
+  "kind": "control",
+  "estimate": 0.0,
+  "lo": 0.0,
+  "hi": 0.0,
+  "p": null,
+  "verdict": "PASS"
+ },
+ {
+  "item": "8cat",
+  "arm": "dfs_chatgpt",
+  "category": "CPQ",
+  "prompts": 2,
+  "estimate": 0.22982857142857138
+ },
+ {
+  "item": "8cat",
+  "arm": "dfs_chatgpt",
+  "category": "CRM",
+  "prompts": 2,
+  "estimate": 0.5491582491582492
+ },
+ {
+  "item": "8cat",
+  "arm": "dfs_chatgpt",
+  "category": "HRIS",
+  "prompts": 2,
+  "estimate": 0.510944527736132
+ },
+ {
+  "item": "8cat",
+  "arm": "dfs_chatgpt",
+  "category": "SOC 2 compliance automation",
+  "prompts": 2,
+  "estimate": 0.4635694765608577
+ },
+ {
+  "item": "8cat",
+  "arm": "dfs_chatgpt",
+  "category": "accounts payable automation",
+  "prompts": 2,
+  "estimate": 0.4186553281955886
+ },
+ {
+  "item": "8cat",
+  "arm": "dfs_chatgpt",
+  "category": "applicant tracking system",
+  "prompts": 2,
+  "estimate": 0.1861305361305361
+ },
+ {
+  "item": "8cat",
+  "arm": "dfs_chatgpt",
+  "category": "cloud data warehouse",
+  "prompts": 2,
+  "estimate": 0.2844099077221952
+ },
+ {
+  "item": "8cat",
+  "arm": "dfs_chatgpt",
+  "category": "contract lifecycle management",
+  "prompts": 2,
+  "estimate": 0.3896957324778847
+ },
+ {
+  "item": "8cat",
+  "arm": "dfs_chatgpt",
+  "category": "customer support helpdesk",
+  "prompts": 2,
+  "estimate": 0.21104477611940298
+ },
+ {
+  "item": "8cat",
+  "arm": "dfs_chatgpt",
+  "category": "e-signature",
+  "prompts": 2,
+  "estimate": 0.4696278511404562
+ },
+ {
+  "item": "8cat",
+  "arm": "dfs_chatgpt",
+  "category": "endpoint security (EDR)",
+  "prompts": 2,
+  "estimate": 0.3288038823865258
+ },
+ {
+  "item": "8cat",
+  "arm": "dfs_chatgpt",
+  "category": "expense management",
+  "prompts": 2,
+  "estimate": 0.47775672603258806
+ },
+ {
+  "item": "8cat",
+  "arm": "dfs_chatgpt",
+  "category": "identity and SSO",
+  "prompts": 2,
+  "estimate": 0.46845466155810983
+ },
+ {
+  "item": "8cat",
+  "arm": "dfs_chatgpt",
+  "category": "marketing automation",
+  "prompts": 2,
+  "estimate": 0.6031746031746031
+ },
+ {
+  "item": "8cat",
+  "arm": "dfs_chatgpt",
+  "category": "mid-market ERP",
+  "prompts": 2,
+  "estimate": 0.3483449883449884
+ },
+ {
+  "item": "8cat",
+  "arm": "dfs_chatgpt",
+  "category": "observability/APM",
+  "prompts": 2,
+  "estimate": 0.3389423076923077
+ },
+ {
+  "item": "8cat",
+  "arm": "dfs_chatgpt",
+  "category": "payroll",
+  "prompts": 2,
+  "estimate": 0.2586601874349185
+ },
+ {
+  "item": "8cat",
+  "arm": "dfs_chatgpt",
+  "category": "product analytics",
+  "prompts": 2,
+  "estimate": 0.3830923248053393
+ },
+ {
+  "item": "8cat",
+  "arm": "dfs_chatgpt",
+  "category": "project management",
+  "prompts": 2,
+  "estimate": 0.5169172932330828
+ },
+ {
+  "item": "8cat",
+  "arm": "dfs_chatgpt",
+  "category": "sales engagement",
+  "prompts": 2,
+  "estimate": 0.3589624467673248
+ },
+ {
+  "item": "8cat",
+  "arm": "opus55_plain",
+  "category": "CPQ",
+  "prompts": 2,
+  "estimate": 0.2029255989911728
+ },
+ {
+  "item": "8cat",
+  "arm": "opus55_plain",
+  "category": "CRM",
+  "prompts": 2,
+  "estimate": 0.4249660786974219
+ },
+ {
+  "item": "8cat",
+  "arm": "opus55_plain",
+  "category": "HRIS",
+  "prompts": 2,
+  "estimate": 0.3190649350649351
+ },
+ {
+  "item": "8cat",
+  "arm": "opus55_plain",
+  "category": "SOC 2 compliance automation",
+  "prompts": 2,
+  "estimate": 0.14623786407766992
+ },
+ {
+  "item": "8cat",
+  "arm": "opus55_plain",
+  "category": "accounts payable automation",
+  "prompts": 2,
+  "estimate": 0.17727272727272725
+ },
+ {
+  "item": "8cat",
+  "arm": "opus55_plain",
+  "category": "applicant tracking system",
+  "prompts": 2,
+  "estimate": 0.43014965986394554
+ },
+ {
+  "item": "8cat",
+  "arm": "opus55_plain",
+  "category": "cloud data warehouse",
+  "prompts": 2,
+  "estimate": 0.17962525586521805
+ },
+ {
+  "item": "8cat",
+  "arm": "opus55_plain",
+  "category": "contract lifecycle management",
+  "prompts": 2,
+  "estimate": 0.21345321345321344
+ },
+ {
+  "item": "8cat",
+  "arm": "opus55_plain",
+  "category": "customer support helpdesk",
+  "prompts": 2,
+  "estimate": 0.172093023255814
+ },
+ {
+  "item": "8cat",
+  "arm": "opus55_plain",
+  "category": "e-signature",
+  "prompts": 2,
+  "estimate": 0.2693121693121693
+ },
+ {
+  "item": "8cat",
+  "arm": "opus55_plain",
+  "category": "endpoint security (EDR)",
+  "prompts": 2,
+  "estimate": 0.028417302798982247
+ },
+ {
+  "item": "8cat",
+  "arm": "opus55_plain",
+  "category": "expense management",
+  "prompts": 2,
+  "estimate": 0.5066666666666667
+ },
+ {
+  "item": "8cat",
+  "arm": "opus55_plain",
+  "category": "identity and SSO",
+  "prompts": 2,
+  "estimate": 0.4355555555555556
+ },
+ {
+  "item": "8cat",
+  "arm": "opus55_plain",
+  "category": "marketing automation",
+  "prompts": 2,
+  "estimate": 0.31700000000000006
+ },
+ {
+  "item": "8cat",
+  "arm": "opus55_plain",
+  "category": "mid-market ERP",
+  "prompts": 2,
+  "estimate": 0.42934407364787114
+ },
+ {
+  "item": "8cat",
+  "arm": "opus55_plain",
+  "category": "observability/APM",
+  "prompts": 2,
+  "estimate": 0.27268170426065164
+ },
+ {
+  "item": "8cat",
+  "arm": "opus55_plain",
+  "category": "payroll",
+  "prompts": 2,
+  "estimate": 0.023504273504273532
+ },
+ {
+  "item": "8cat",
+  "arm": "opus55_plain",
+  "category": "product analytics",
+  "prompts": 2,
+  "estimate": 0.5861471861471862
+ },
+ {
+  "item": "8cat",
+  "arm": "opus55_plain",
+  "category": "project management",
+  "prompts": 2,
+  "estimate": 0.26488095238095233
+ },
+ {
+  "item": "8cat",
+  "arm": "opus55_plain",
+  "category": "sales engagement",
+  "prompts": 2,
+  "estimate": 0.44038859691033605
+ }
+]

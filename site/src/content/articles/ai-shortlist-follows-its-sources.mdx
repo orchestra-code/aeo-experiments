@@ -1,0 +1,224 @@
+---
+title: "AI recommends only the vendors its sources name"
+description: "Experiment 012, pre-registered: 3,299 answers to 40 B2B software buying questions on ChatGPT, Gemini, the Claude API and the OpenAI API. Turning search off changed the shortlist only a little. But when we gave Claude the same pages with one vendor's name taken out, that vendor went from shortlisted in 54% of answers to 4%. Given pages, Claude almost never recommended a vendor the pages did not name."
+pubDate: 2026-12-10
+authors:
+  - name: "Spyglasses Research"
+    url: "https://spyglasses.io"
+experiment: "012-source-churn-vs-shortlist"
+heroFigure: "/figures/012-source-churn-vs-shortlist/shortlist_by_input.png"
+figures:
+  - "/figures/012-source-churn-vs-shortlist/shortlist_by_input.png"
+  - "/figures/012-source-churn-vs-shortlist/target_by_input.png"
+datasets:
+  - title: "AI shortlist and its sources, one row per answer (derived features)"
+    path: "/datasets/012-source-churn-vs-shortlist/ai-shortlist-sources-answers.csv"
+    license: "CC BY 4.0"
+    rows: 3299
+  - title: "AI shortlist and its sources, one row per answer and vendor (vendors as codes)"
+    path: "/datasets/012-source-churn-vs-shortlist/ai-shortlist-sources-mentions.csv"
+    license: "CC BY 4.0"
+    rows: 20475
+tags: ["chatgpt", "gemini", "claude", "openai-api", "shortlist", "citations", "earned-media", "b2b-software", "brand-recommendations", "pre-registered"]
+draft: false
+---
+
+## Key findings
+
+- **Turning search off changes the shortlist only a little.** Two Claude API answers with search on shared 82% of their shortlisted vendors. An answer with search on and one with search off shared 71%. That gap is real, but small: about one vendor in nine.
+- **Take a vendor out of the pages, and it drops out of the answer.** We gave Claude the same set of web pages twice: once as found, and once with one vendor's name and the sentences about it removed. Well-known vendors went from shortlisted in 54% of answers to 4%. With no pages at all, the same vendors were shortlisted 96% of the time.
+- **Given pages, Claude almost never recommended a vendor the pages did not name.** Of 1,043 shortlist places, 3 went to a vendor named in none of the pages.
+- **The pages decide who can be picked. What the model already knows decides who is.** 88% of the vendors Claude shortlisted from the pages were vendors it also shortlists with no pages at all.
+- **Coverage helps well-known vendors far more than lesser-known ones.** A lesser-known vendor named in the pages was shortlisted in 7% of answers. A well-known vendor named in the same kind of pages was shortlisted in 54%.
+- **Being named beats being described.** When only the vendor's name was swapped for a neutral label, the description kept the product on some shortlists under that label. The model never put the real name back.
+
+## Why we asked
+
+In an [earlier research note](/articles/ai-sources-vs-shortlist), we found that the sites AI cites change far more from one answer to the next than the vendors it recommends. The shortlist barely moved when the sources did. That raised a practical question for anyone who works on earned media: if the shortlist is that stable, do the sources behind it matter at all?
+
+A stable shortlist could mean two things. The model might rely on what it already knows and treat sources as decoration. Or the sources might matter, but different pages might name the same market leaders, so swapping them changes little.
+
+The note could not tell these apart, because it only observed answers. This study changes the sources on purpose. It asks three questions:
+
+1. How much does the shortlist change when search is turned off?
+2. How much does it change when the model reads a different set of pages?
+3. What happens to one vendor when it is removed from the pages, and nothing else changes?
+
+We fixed the tests, the thresholds and the analysis code before collecting any study data. The plan was frozen on 2026-12-01.
+
+We expected the shortlist to survive without search, and expected a small but real drop when a vendor was removed from the pages. We expected that drop to be larger for lesser-known vendors, because the model knows less about them on its own.
+
+## What we did
+
+**Questions.** We wrote 40 new B2B software buying questions, two for each of 20 software categories, such as CRM, payroll and endpoint security. One question in each pair asks for a shortlist; the other asks for help evaluating options. No question names a vendor.
+
+**Platforms.** ChatGPT and Gemini were asked through DataForSEO, a data provider, from a US location. Claude was asked through Anthropic's API (Opus 5.5) with its web search tool. Each question was asked six times over four days, 2026-12-05 to 12-08. The controlled-page answers were collected on 2026-12-08. Gemini answers count only when they came from its Gemini 4 model.
+
+**Search off.** We asked the Claude API each question six more times with search turned off, and did the same on the OpenAI API (`gpt-5.6-terra`) with search on and off. ChatGPT itself has no setting that turns search off.
+
+**Controlled pages.** For 29 of the questions, we built two sets of web pages from two of Claude's own earlier answers to that question: up to 10 pages each, the pages it had cited or read. The two sets share no pages. We then asked the Claude API each question with no search, giving it one of five inputs:
+
+| Input | What Claude read |
+|---|---|
+| No pages | Nothing. Only what the model already knows |
+| Set A | The first set of pages, as found |
+| Set B | The second set of pages, as found |
+| Set A, vendor removed | Set A with one vendor's name and domain replaced by a neutral label, and every sentence about it removed |
+| Set A, name only | Set A with only that vendor's name and domain replaced by the neutral label |
+
+Each input ran eight times. The removed vendor, which we call the target, was picked at random for each question before the other inputs ran. Half the targets were **well-known**: shortlisted with no pages in at least 6 of 8 answers. Half were **lesser-known**: named in set A, but shortlisted with no pages in at most 2 of 8. One question had no eligible target, which leaves 28 targets. A person read 30 of the edited documents and found no clue left that would identify the target.
+
+**Sample.** 3,299 answers were evaluated in this study, with 14,508 cited sites (one per site per answer). The pages we supplied are not released, and neither are the questions or the answers.
+
+**Who was recommended.** A language model, the classifier Spyglasses runs in production, labeled each vendor named in an answer as a top choice, one of many, a generic mention, or cautioned against. A vendor is **shortlisted** when it is a top choice or one of many. A second pass on 10% of answers agreed with the first 95% of the time.
+
+**Vendor or third party.** For the source tests, each cited site counts as a vendor when the company's own site markets a product for that category's job. Everything else counts as a third party: publishers, review and comparison sites, retailers, government bodies and so on. Some calls are hard, such as a tool built for a neighboring job. So every result that depends on these labels was also computed under two other labelings: one that counts neighboring tools as vendors, and one that counts a site as a vendor only when the answers name that company. A conclusion stands only if it holds under all three.
+
+**The repeat rate.** We compare two answers to the same question. Suppose answer 1 shortlists vendors A, B, C, D and E, and answer 2 shortlists A, B, C and F. Together the two lists have 9 places. A, B and C appear on both, so they hold 6 of the 9 places. The repeat rate is 6 / 9, or 0.67. We add up the places across all pairs before dividing.
+
+**Intervals and thresholds.** We drew the questions at random with replacement 2,000 times and recomputed every number each time. The middle 90% of those results is the 90% interval. Before collecting data we set the smallest change that matters at 0.10 on the repeat rate, about one vendor in ten. The five main tests were corrected for running several at once (the Holm method).
+
+The full plan is in the [pre-registered spec](https://github.com/orchestra-code/aeo-experiments/blob/cae0557/experiments/012-source-churn-vs-shortlist/spec.md), frozen at commit `cae0557`.
+
+## Results
+
+<figure>
+  <img src="/figures/012-source-churn-vs-shortlist/shortlist_by_input.png" alt="A dot chart of the shortlist repeat rate for pairs of Claude API answers to the same question, each with a 90% interval. With live web search, on 40 questions: two answers with search on share 0.82 (0.80 to 0.84); one with search on and one with search off share 0.71 (0.69 to 0.74). With pages we supplied and search off, on 29 questions: two answers given set A share 0.87 (0.84 to 0.90); one given set A and one given set B share 0.67 (0.62 to 0.71); one given set A and one given no pages share 0.63 (0.59 to 0.67)." />
+</figure>
+
+### Turning search off changes the shortlist only a little
+
+| Comparison (Claude API) | Repeat rate |
+|---|---|
+| Two answers with search on | 0.82 |
+| One answer with search on, one with search off | 0.71 |
+| Difference | 0.11 (interval 0.08 to 0.13) |
+
+Our rule calls a difference real when its interval reaches past 0.10. This one does, just: the interval runs from 0.08 to 0.13. So search changes the shortlist, but by about one vendor in nine. Most of the shortlist is the same with or without it.
+
+On the OpenAI API, the same comparison gave 0.07 (interval 0.05 to 0.09). That is detectable, but smaller than the 0.10 that matters.
+
+Search off does not mean the model knows nothing about the web. Its training data came from the web, and past coverage is part of what it knows.
+
+### Take a vendor out of the pages, and it drops out
+
+<figure>
+  <img src="/figures/012-source-churn-vs-shortlist/target_by_input.png" alt="A grouped bar chart of the share of answers that shortlisted the target vendor, for 14 well-known and 14 lesser-known targets, 112 answers per bar. Well-known targets: 0.96 with no pages, 0.54 with set A as found, 0.04 with the vendor removed, 0.00 under its real name in the name-only pages, and 0.38 for the neutral label that replaced its name. Lesser-known targets: 0.03 with no pages, 0.07 with set A, and 0.00 in the other three." />
+</figure>
+
+| Target | No pages | Set A, as found | Set A, vendor removed | Set A, name only (real name) | Set A, name only (neutral label) |
+|---|---|---|---|---|---|
+| Well-known (14) | 0.96 | 0.54 | 0.04 | 0.00 | 0.38 |
+| Lesser-known (14) | 0.03 | 0.07 | 0.00 | 0.00 | 0.00 |
+
+These are shares of answers in which the target was shortlisted.
+
+This is the main test of whether coverage matters. Across all 28 targets, being named in the pages raised the target's shortlist rate by 0.28 (interval 0.18 to 0.39) over the same pages with the target removed. The interval is well above zero.
+
+Three things stand out.
+
+**The pages limit the shortlist.** Well-known vendors were shortlisted in 96% of answers with no pages. Given pages that named them, that fell to 54%. Given the same pages without them, it fell to 4%. Once Claude had pages to read, a vendor the pages left out almost never appeared, however well the model knew it.
+
+**Lesser-known vendors gained little from coverage.** Named in the pages, they were shortlisted 7% of the time. We had predicted the opposite: that coverage would help lesser-known vendors most. The result points the other way (difference -0.42, interval -0.63 to -0.20). Being in the pages put a lesser-known vendor in the running. It rarely got it picked.
+
+**The name carries the recommendation.** When we swapped only the name for a neutral label and kept every sentence, well-known vendors were shortlisted under that label in 38% of answers. The model recommended the product by its description. It never put the real name back.
+
+### The model recommends almost only what the pages name
+
+When Claude had pages, it shortlisted vendors named in those pages and almost no others. Of 1,043 shortlist places, 3 went to a vendor named in none of the pages: a share of 0.003 (interval 0.000 to 0.009).
+
+Within the pages, it leaned on what it already knew. 88% of the shortlist places (interval 84% to 92%) went to vendors it also shortlisted with no pages.
+
+Put together: the pages decide which vendors can be recommended. The model's prior knowledge decides which of those are.
+
+### Exploratory: leaders are both known and widely covered
+
+This analysis was added after we saw the results, so it is a description, with no test.
+
+For every vendor named on at least one page in set A, we counted how many of the pages named it. We then compared that with how often Claude shortlisted it from those pages. We split vendors by whether the model knows them: shortlisted with no pages in at least 6 of 8 answers (known), or in at most 2 of 8 (unknown).
+
+| Vendor | Named on 1 page | Named on 2 or more pages, under half | Named on half the pages or more |
+|---|---|---|---|
+| Known to the model | 28% (19) | 53% (45) | 77% (96) |
+| Unknown to the model | 5% (140) | 7% (114) | 10% (37) |
+
+Each cell is the share of answers that shortlisted the vendor. The number of vendor and question pairs is in brackets.
+
+Neither on its own was enough. A known vendor named on a single page was shortlisted 28% of the time. An unknown vendor named on half the pages or more was shortlisted 10% of the time. A vendor that was both known and widely covered was shortlisted 77% of the time.
+
+The vendors Claude shortlisted most were named on many of the pages. Of the 135 vendors shortlisted in at least half of the set A answers, 61% were named on at least half the pages.
+
+The model behaves like an editor, not a summarizer. It works from what the pages say, and it uses what it knows to decide which of the vendors they name to put forward.
+
+This analysis cannot say which comes first. Well-known vendors were also named on more pages: on average, 57% of the pages named a well-known target, and 30% named a lesser-known one. Leaders are probably widely covered partly because they lead.
+
+### Different pages, different shortlist
+
+When Claude read set B instead of set A, its shortlist changed. Two answers from set A shared 0.87 of their shortlist. An answer from set A and one from set B shared 0.67. The difference, 0.20 (interval 0.17 to 0.25), is a real effect.
+
+The two sets cited almost entirely different sites: their cited sites overlapped by 0.06.
+
+This is larger than the change from turning search off. Different pages name different vendors, and the model stays close to the vendors its pages name.
+
+### Sources change more than the shortlist
+
+This repeats the earlier note on new questions, with a pre-registered test. Two answers to the same question shared far more of their shortlist than of the third-party sites they read.
+
+| Platform | Shortlist repeat rate | Third-party sites read, repeat rate | Difference (interval, Holm) |
+|---|---|---|---|
+| ChatGPT | 0.84 | 0.45 | 0.39 (0.35 to 0.44) |
+| Claude API | 0.82 | 0.53 | 0.29 (0.22 to 0.37) |
+
+Both clear the 0.10 threshold under all three vendor labelings. On ChatGPT, the result also held when we matched list lengths and when we corrected for chance overlap. On the Claude API it shrank to 0.17 and 0.19 under those two checks, still larger than zero but possibly smaller than the threshold. The ChatGPT result is the stronger of the two.
+
+The same pattern held on 40 questions about consumer headphones, in 234 ChatGPT answers and 240 Claude API answers (0.29 and 0.26).
+
+The shortlist is stable because the model's search keeps finding pages that name the same leading vendors, not because it ignores what it reads.
+
+### Exploratory: cited, but never recommended
+
+This analysis was added after the plan was frozen, so it is a description, with no test.
+
+Some vendors' own sites were cited in a category's answers, yet the vendor was never presented as an option in that category. Usually this is a vendor blog post comparing other tools, or a guide on a neighboring topic.
+
+| Platform | Cited vendor sites never presented as an option in that category | Share of vendor citations |
+|---|---|---|
+| ChatGPT | 16% (7% to 24%) | 7% (3% to 10%) |
+| Claude API | 55% (30% to 62%) | 48% (28% to 56%) |
+| Gemini | 47% (19% to 55%) | 40% (14% to 47%) |
+| OpenAI API | 5% (4% to 6%) | 3% (2% to 4%) |
+
+The first figure in each cell uses our main vendor labeling. The range in brackets spans the three labelings, not a statistical interval. "Never presented" here means on any of the four platforms. Every one of the 20 categories had at least one such vendor.
+
+On the Claude API and Gemini, about half of the vendor sites cited in a category belonged to companies the answers never put forward. Writing content that gets cited does not, on its own, get a vendor recommended.
+
+## What we can and cannot claim
+
+**What we measured.** At answer time, how much the AI shortlist changes when its sources change on their own, are turned off, are swapped, or are edited to remove one vendor.
+
+**We can claim:**
+
+- Turning off search changed the Claude API's shortlist by about one vendor in nine. On the OpenAI API, the change was smaller than the 0.10 threshold.
+- When Claude was given pages, a vendor removed from those pages almost never appeared on its shortlist, including vendors it shortlists nearly every time with no pages.
+- Given pages, Claude recommended vendors the pages named, and leaned toward the ones it already knew.
+
+**We cannot claim:**
+
+- **That this is how every AI product reads the web.** The controlled pages were given to the Claude API directly, in a way no consumer product does. ChatGPT and Gemini were observed, not edited. As a check, Claude's shortlist from set A matched its own search-on shortlist at 0.73. Two search-on answers match at 0.82, so the supplied pages produce shortlists that look like real search answers, though not identical ones.
+- **That coverage does not matter, or that it is all that matters.** A model's prior knowledge was itself formed from the web. Search off is not "no sources ever."
+- **That this holds for every market.** These are 20 well-known B2B software categories. Lesser-known targets were defined by this model's own answers.
+- **Anything about buyers.** We measured answers, not what people do with them.
+
+**Results we cannot call either way.** Two pre-registered tests disagreed across the three vendor labelings, so we do not report a conclusion for them: whether answers that share no shortlisted vendor also share fewer third-party sites, and, on the Claude API only, whether sources repeat as often the next day as the same day. On ChatGPT, the same-day and next-day repeat rates for sources matched within our ±0.05 band (0.30 and 0.30).
+
+**Checks.** Shortlists for different categories overlapped by 0.01 to 0.02, so the repeat rate measures something real. A placebo test split the questions into two random halves and compared them. On ChatGPT it was inconclusive, with an interval that includes zero. On the Claude API it was inconclusive under two labelings and showed a difference under the third, which is one more reason we treat the Claude API's sources result as the weaker of the two. On Gemini, about half of the answers ran no search, so its source results rest on fewer citations.
+
+## Data and reproducibility
+
+- **Datasets:** [answers](/datasets/012-source-churn-vs-shortlist/ai-shortlist-sources-answers.csv) (CC BY 4.0) and [answer and vendor rows](/datasets/012-source-churn-vs-shortlist/ai-shortlist-sources-mentions.csv) (CC BY 4.0). Each has a datasheet with the column dictionary. Vendors appear as codes, so every shortlist repeat rate in this article can be recomputed without naming a vendor. Question text, answer text and the pages we supplied are not released.
+- **Pre-registered spec:** [frozen at `cae0557`](https://github.com/orchestra-code/aeo-experiments/blob/cae0557/experiments/012-source-churn-vs-shortlist/spec.md). Changes made after the freeze are listed under its Deviations.
+- **Analysis code:** [experiments/012-source-churn-vs-shortlist/](https://github.com/orchestra-code/aeo-experiments/tree/main/experiments/012-source-churn-vs-shortlist)
+
+## Changelog
+
+- 2026-12-10: published.
