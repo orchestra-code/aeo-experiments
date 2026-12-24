@@ -1,0 +1,249 @@
+---
+title: "The OpenAI API does not name the same brands as the ChatGPT app. The Gemini API comes close."
+description: "Experiment 004, pre-registered: 40 B2B software buying prompts on three days in the logged-out ChatGPT app, the free Gemini app and their APIs. Through the OpenAI API, the same model named a measurably different set of brands from the ChatGPT app, with reasoning off or at its default. The Gemini API stayed inside our equivalence band in November 2026, close to the line, on a Gemini app model that Google is now replacing."
+pubDate: 2026-12-24
+authors:
+  - name: "Spyglasses Research"
+    url: "https://spyglasses.io"
+experiment: "004-api-vs-ui"
+heroFigure: "/figures/004-api-vs-ui/brand-gap.png"
+ogImage: "/figures/004-api-vs-ui/hero.webp"
+figures:
+  - "/figures/004-api-vs-ui/brand-gap.png"
+  - "/figures/004-api-vs-ui/overlap-levels.png"
+  - "/figures/004-api-vs-ui/robustness.png"
+  - "/figures/004-api-vs-ui/search-behavior.png"
+  - "/figures/004-api-vs-ui/sources.png"
+datasets:
+  - title: "ChatGPT and Gemini, API vs app: brands named and domains cited (derived features, brands as codes)"
+    path: "/datasets/004-api-vs-ui/chatgpt-gemini-api-vs-app-answers.csv"
+    license: "CC BY 4.0"
+    rows: 599
+tags: ["chatgpt", "gemini", "openai-api", "gemini-api", "brand-mentions", "ai-visibility-tracking", "pre-registered"]
+draft: false
+---
+
+## Key findings
+
+- **The OpenAI API is not shown to match the ChatGPT app.** We asked 40 B2B software buying questions on three days. The logged-out ChatGPT app and the OpenAI API ran the same model, GPT-6 Luna. Through the API, it named a measurably different set of brands from the app. The gap was 0.102 with reasoning off and 0.086 at OpenAI's default reasoning, on a 0 to 1 scale. Neither stayed inside our pre-registered band of 0.10.
+- **The reasoning setting does not change the brands.** With reasoning off, the API searched about five times as often and cost about five times as much. It named the same brands as the API at its default setting.
+- **The Gemini API came close to the free Gemini app.** Its gap was 0.054, a real difference but small enough to sit inside the band. The pass is close to the line. Dropping day two or day three pushed it past the band.
+- **The Gemini result is dated.** In November 2026 the free Gemini app answered almost every question on Gemini 3.5 Flash-Lite. Google is moving users to the Gemini 4 line, so the result may not hold on today's default model.
+- **The Gemini app is less consistent with itself.** On the same question on two different days, the Gemini app shared about half of its brands with itself. The ChatGPT app shared about three quarters.
+- **Sources differ more than brands for ChatGPT.** The ChatGPT app wrote answers about three times as long as the API, with about three times as many links. The websites it cited differed from the API's more than the brands did.
+
+## Why we asked
+
+Tools that track how AI assistants talk about brands collect answers in one of two ways. They can collect what the consumer app shows, or they can call the vendor's API with web search turned on. The API is easier to run at scale and gives more control. The question is whether it names the same brands a person would see.
+
+We had answered this for Claude. In [experiment 009](/articles/claude-api-vs-claude-ai), Opus 5.5 through the Anthropic API came within our band of claude.ai. In [experiment 011](/articles/claude-code-vs-claude-ai), Claude Code on a subscription did too. This study asks the same question for ChatGPT and Gemini.
+
+For B2B software research, does the API name the same brands as the app, on the same model?
+
+Before collecting anything, we wrote down what we expected. In 009, the same model with a similar search tool stayed close to claude.ai. A short pilot fit that for ChatGPT: API answers were a third as long as the app's but named about as many brands. Against that, neither API uses the app's own search system. We expected small gaps for ChatGPT, a larger one for Gemini, and cited websites that differ more than brands on both.
+
+## Methods in brief
+
+**The prompts.** We reused the 40 buying questions from experiment 009, two for each of 20 software categories such as CRM, payroll and endpoint security. They are synthetic, written by a model and reviewed by a person. No prompt names a vendor, a location or a year. They are [published with experiment 009](/datasets/009-claude-model-fidelity/claude-api-vs-claude-ai-prompts.csv).
+
+**The setups.** We call each setup an arm. Each platform has one app arm, which is the reference, and its API arms.
+
+| Arm | How we collected it | Model and setting | Role |
+|---|---|---|---|
+| ChatGPT app | DataForSEO's scraper of the logged-out ChatGPT page, web search on, United States | reported as `gpt-6` | ChatGPT reference |
+| OpenAI API with reasoning off | OpenAI Responses API, web search, United States | `gpt-6-luna`, reasoning effort `none` | primary |
+| OpenAI API at default reasoning | OpenAI Responses API, web search, United States | `gpt-6-luna`, reasoning effort `medium` (OpenAI's default) | primary |
+| Gemini app | DataForSEO's scraper of the free Gemini app, United States | Auto, model reported per answer | Gemini reference |
+| Gemini API | Gemini API with Google Search grounding | `gemini-3.5-flash-lite`, default thinking | primary |
+
+No API arm had a system prompt. Every arm got the same 40 questions word for word, with no follow-up and no personal context.
+
+A short pilot on 10 of the prompts chose these arms. It also tried adding leaked copies of each app's system prompt to the API. The ChatGPT one moved the API further from the app, not closer, and the Gemini one stopped the API from searching on 4 of 10 prompts. Neither went into the study.
+
+**Why GPT-6 Luna.** DataForSEO reports the ChatGPT model only as `gpt-6`, the family name. OpenAI's [announcement of GPT-6](https://community.openai.com/t/gpt-6-is-now-rolling-out-to-all-chatgpt-users/1404163) says paid plans use GPT-6 Sol and "Free and Go use GPT-6 Luna". People using ChatGPT without signing in get the Free plan's model, so we ran the API on `gpt-6-luna`. That makes the ChatGPT comparison one model through two routes. OpenAI's models help page still listed an older model for the Free plan when we checked, which contradicts the announcement, and we treated it as out of date.
+
+**Collection.** Each prompt ran once in every arm on three days that were not back to back: November 6, 8 and 10, 2026. Each day started between 10:00 and 14:00 Eastern time, and the app and API arms ran in the same hours. In total, 599 answers were evaluated in this study. One Gemini app answer on day three was the app's own error message, which is not an answer, so that cell is missing.
+
+**What we measured.** We matched the brands each answer named against a fixed list of vendor names for its category. To compare two answers we used **Jaccard overlap**: the share of brands two answers have in common, from 0 (none) to 1 (the same brands). It is the number of brands both answers name, divided by the number either one names. Order does not count. A second score, **rank-biased overlap (RBO)**, also runs from 0 to 1 but gives more weight to the brands named first.
+
+**The gap.** An app does not give the same answer twice. So we first measured how much each app agrees with itself: the same prompt on two different days. Then we measured how much each API arm agrees with its app on the same prompt and day. The gap is the first number minus the second. A gap of 0 means the API is as close to the app as the app is to itself.
+
+**The tolerance band.** Before collecting data, we set the smallest gap that would matter: 0.10 on the Jaccard scale, the same band as 009 and 011. For two answers that together name about ten brands, that is roughly one brand swapped for another.
+
+**Equivalence testing.** We used two one-sided tests (TOST), which ask whether a difference is small enough to ignore, not only whether it is zero. Each estimate has a 90% confidence interval, built by resampling whole prompts 2,000 times. Each result gets one of four labels:
+
+| Label | What the interval shows | What it means |
+|---|---|---|
+| Equivalent | Entirely inside the band, and it includes 0 | No difference that matters |
+| Small, inside the band | Inside the band, but it excludes 0 | A real difference too small to matter |
+| Real gap | Excludes 0 and reaches past the band | A difference that may matter |
+| Inconclusive | Wider than the band and includes 0 | The data cannot tell |
+
+Each platform is its own pre-registered family. ChatGPT has two primary tests, so we adjusted their intervals with the Holm method to keep the chance of a false pass across the two at 10%. The first-ranked test is read at 95% and the second at 90%. Gemini has one test, read at 90%.
+
+The full plan is in the [pre-registered spec](https://github.com/orchestra-code/aeo-experiments/blob/42e7c75/experiments/004-api-vs-ui/spec.md), frozen at commit `42e7c75` on 2026-11-06, before the first day of collection. Changes made after the freeze are listed below.
+
+## Results
+
+### The lead chart: closeness to each app
+
+<figure>
+  <img src="/figures/004-api-vs-ui/brand-gap.png" alt="A dot plot with a shaded band from -0.10 to 0.10. The two OpenAI API setups sit near the right edge of the band with intervals reaching past it. The Gemini API sits inside the band. Below them, in muted color, the earlier Claude results are shown for reading alongside." />
+</figure>
+
+| Arm | Brand gap to its app | Interval | Label |
+|---|---|---|---|
+| OpenAI API at default reasoning | +0.086 | +0.048 to +0.124 (Holm, 95%) | real gap |
+| OpenAI API with reasoning off | +0.102 | +0.065 to +0.143 (Holm, 90%) | real gap |
+| Gemini API | +0.054 | +0.023 to +0.086 (90%) | small, inside the band |
+
+**ChatGPT.** Neither API setup passes. Both intervals exclude zero and reach past the band, so the API named measurably different brands from the app. These intervals do not prove that the true gap is larger than 0.10. Their lower ends sit at 0.048 and 0.065. What they show is that the study could not confirm the API is close enough.
+
+**Gemini.** The API passes. Its gap is real but small, and its interval ends at 0.086, under the band. That pass is close to the line, as the robustness checks below show.
+
+### What the gaps are made of
+
+<figure>
+  <img src="/figures/004-api-vs-ui/overlap-levels.png" alt="Two dot plots of brand overlap on the same prompt. ChatGPT: the app agrees with itself across days at about 0.73, and both API setups agree with the app at about 0.63 to 0.65. Gemini: the app agrees with itself at about 0.53 and the API agrees with the app at about 0.48." />
+</figure>
+
+| Comparison | ChatGPT | Gemini |
+|---|---|---|
+| App against itself, across days | 0.735 | 0.531 |
+| API with reasoning off against the app, same day | 0.632 | |
+| API at default reasoning against the app, same day | 0.649 | |
+| Gemini API against the app, same day | | 0.477 |
+| API against itself, across days | 0.677 (reasoning off), 0.679 (default) | 0.552 |
+
+The ChatGPT app is consistent with itself: about three quarters of its brands repeat from one day to the next. Both API setups agree with it less than that.
+
+The Gemini app is much less consistent. On the same question on two different days, it shared only about half of its brands with itself. The Gemini API agrees with the app at a level close to that. A low floor makes a pass easier, because the app's own variation is the yardstick. The Gemini API is not close to the app in absolute terms. It is about as far from the app as the app is from itself.
+
+### Reasoning off does not change the brands
+
+We tested whether turning reasoning off changes which brands the OpenAI API names. This test compares each setting's agreement with itself across days to the two settings' agreement with each other on the same day. The difference was +0.011 (interval -0.016 to +0.040), equivalent to zero within the band. This is a secondary test, with no adjustment for multiple tests.
+
+The two settings behave very differently on the way there. With reasoning off, the API made about 17.7 search calls per answer, against about 3.3 at the default setting. It cost about $0.189 per answer in this study, against about $0.036. Both settings ended up with the same brands.
+
+### Brand order
+
+| Arm | Order gap to its app (RBO) | 90% interval | Label |
+|---|---|---|---|
+| OpenAI API with reasoning off | +0.112 | +0.065 to +0.160 | real gap |
+| OpenAI API at default reasoning | +0.077 | +0.052 to +0.103 | real gap |
+| Gemini API | +0.083 | +0.034 to +0.132 | real gap |
+
+On order, every API arm reaches past the band, Gemini included. For anyone who reports position, such as which brand is named first, no API arm here stands in for its app. This is a secondary test.
+
+### Different search, different sources
+
+<figure>
+  <img src="/figures/004-api-vs-ui/search-behavior.png" alt="Bars of search queries, cited links and answer length per arm. The ChatGPT app writes answers about three times as long as the OpenAI API and cites about three times as many links. The OpenAI API with reasoning off runs far more search queries than any other arm." />
+</figure>
+
+| Arm | Search queries per answer | Cited links per answer | Brands per answer | Answer length (characters) | Estimated cost per answer |
+|---|---|---|---|---|---|
+| ChatGPT app | 3.8 | 21.0 | 6.0 | 12,542 | $0.002 |
+| OpenAI API with reasoning off | 46.4 | 7.2 | 5.5 | 4,916 | $0.189 |
+| OpenAI API at default reasoning | 11.7 | 5.7 | 4.9 | 4,160 | $0.036 |
+| Gemini app | not reported | 11.1 | 5.3 | 5,608 | $0.002 |
+| Gemini API | 1.8 | 6.3 | 5.7 | 5,149 | $0.028 |
+
+Each tool reports searches its own way, so the query counts compare only within a platform. The app costs are what DataForSEO charged per task. The API costs are estimates from token and search counts at list prices, not invoices.
+
+The ChatGPT app writes much longer answers than the API, with many more links, but names only slightly more brands. Gemini's app and API answers are about the same length.
+
+<figure>
+  <img src="/figures/004-api-vs-ui/sources.png" alt="A dot plot of three gaps per API arm: brands named, domains cited and domains in search results. For both OpenAI setups the domain gaps are larger than the brand gap. For the Gemini API the three gaps are about the same." />
+</figure>
+
+For ChatGPT, the websites cited differ more than the brands do. The cited-domain gap was +0.150 with reasoning off and +0.122 at the default setting. The gap on domains in search results was larger still, +0.211 and +0.162. For Gemini, the domain gaps were +0.050, about the same as the brand gap.
+
+We report these as description only, with no verdict. The app and the APIs expose different fields: the app's sources, OpenAI's citation records and Gemini's grounding sources. Some of each difference is the measure itself.
+
+### Robustness
+
+<figure>
+  <img src="/figures/004-api-vs-ui/robustness.png" alt="Three panels, one per API arm, each showing the brand gap under the main analysis and twelve robustness checks. Every ChatGPT check reaches past the band. Most Gemini checks stay inside the band, but dropping day two or day three pushes the interval just past it." />
+</figure>
+
+We repeated each primary test in ten pre-registered ways. These intervals are 90% and not adjusted.
+
+- **ChatGPT.** Both API setups show a real gap under every check: the first ten brands only, resampling whole categories instead of prompts, adding back every name our list could not place, dropping each day in turn, dropping the pilot prompts, and the rest. The estimates ran from 0.070 to 0.120.
+- **Gemini.** Most checks stay inside the band. Two do not. With day two dropped, the interval reached 0.105, and with day three dropped, 0.105 again. With only two days, the Gemini pass does not survive. That is why we call it close to the line.
+- **The ChatGPT app's question form.** Most ChatGPT app answers end in a form of clarifying questions, which we strip before matching (change 3 below). With the form kept, the ChatGPT gaps were 0.110 with reasoning off and 0.102 at the default setting. The stripping does not drive the ChatGPT result. Keeping the form makes the gaps slightly larger.
+- **The Gemini app's model.** Four Gemini app answers reported Gemini 3.6 Flash instead of 3.5 Flash-Lite. Without them, the Gemini gap was 0.060, still inside the band.
+
+### Checks on the pipeline
+
+- **Positive control.** On both platforms, brand overlap between the API and the app was far higher for the same prompt than for prompts in different categories: by 0.632 for ChatGPT and 0.469 for Gemini. This check catches a broken brand matcher or answers joined to the wrong prompt. Both passed easily.
+- **Placebo.** We split the prompts into odd and even numbers and recomputed each primary gap on both halves. For the OpenAI API at default reasoning and the Gemini API, the halves agreed. For the OpenAI API with reasoning off, the halves differed by 0.101 (interval 0.028 to 0.175), a real gap. Its gap to the app varies a lot from one set of prompts to another, which is a caveat on that result.
+- **Brand matching was checked by hand.** A reviewer read 30 answers chosen at random across all five arms, without knowing which arm wrote them. The matcher found 178 brands correctly, listed 1 wrongly and missed none. That is a precision of 0.994 and a recall of 1.000, against minimums of 0.95 and 0.90.
+- **Data quality.** Every ChatGPT answer, in the app and the API, searched the web. The Gemini API did not search on 10% of its answers, and the Gemini app showed no sources on 4%. Dropping those answers left the Gemini gap at 0.040, inside the band. Every API answer reported its pinned model. Three Gemini app answers, one on each day, were cut short in the scrape and named no brands. We kept them as collected, because the plan resubmits only failed tasks and error messages.
+
+### For reading alongside: the Claude studies
+
+The lead chart also shows our earlier Claude results, measured against claude.ai. They are for reading side by side only. The studies used different tools, references and dates, so we do not pool them or test across them.
+
+- **Experiment 009 (September 2026):** Opus 5.5 through the Anthropic API had a gap of +0.067 to claude.ai, inside the band.
+- **Experiment 011 (November 2026):** Claude Code on a subscription stayed inside the band, at +0.028 for a scheduled task and +0.065 for a local run. In that study, the API setup from 009 measured +0.126, past the band. 011 gives that result little weight, because claude.ai itself changed between the two studies.
+
+Read together: Claude's API came close to claude.ai in September but not in November, Gemini's API came close to the Gemini app in November, and the OpenAI API did not match the ChatGPT app.
+
+## Changes to the plan
+
+We froze the plan before collection. These changes were made afterward, and the spec's deviation log records each one. Each was made before any gap or overlap was computed on the data it touched.
+
+1. **The vendor list was extended after days two and three.** The plan checks days two and three for brand names our list cannot place, with a limit of 2%. They went over it, at up to 7.2% in one arm. The plan did not say what to do then. A list that misses names makes arms look more alike than they are, so we extended it once more under the same rules, without knowing which arm named what. After the extension, no arm had any unplaced name on any day.
+2. **A third wording of the Gemini app's error message.** One Gemini app answer on day three was the whole text of an error message our detector did not know. The plan says an error message is not an answer, so we added the wording and treated that cell as missing. That leaves 599 answers. A scan of all 600 found no other unrecognized error message.
+3. **The ChatGPT app's interface elements are stripped before matching.** The hand check of brand matching passed, but the reviewer found two kinds of error. First, 111 of 120 ChatGPT app answers end in a form of clarifying questions, written as plain text: questions, answer options and a button. The options name the buyer's current systems, and our matcher counted them as brands. No other arm has this form. Image captions in the app's answers added one more brand. The plan already stripped the Gemini app's equivalent elements as interface, not answer text, so we now strip the ChatGPT app's too. This changed the brands in 20 of 120 ChatGPT app answers and no answer in any other arm. Second, two vendors that our list excluded from a category now sell a product in it, and answers offered those products. We added both. The robustness check that keeps the form shows the ChatGPT result holds either way.
+
+Two other notes from collection. The plan expected a day to take about 90 minutes; it took about 3.5 hours, mostly the OpenAI API with reasoning off. The start window applied only to the start of each day, so nothing changed.
+
+## What we can and cannot claim
+
+**We can claim, for ChatGPT:** across 599 answers evaluated in this study, for B2B software prompts with no location in them, GPT-6 Luna through the OpenAI API with web search named a measurably different set of brands from the logged-out ChatGPT app as DataForSEO collects it. The gap was 0.086 to 0.102, past what our 0.10 band allows, at both reasoning settings. The API is not shown to be a stand-in for the app.
+
+**We can claim, for Gemini:** in November 2026, Gemini 3.5 Flash-Lite through the Gemini API with Google Search grounding named the same brands as the free Gemini app, within the app's own day-to-day variation plus 0.10. The gap was 0.054. The pass is close to the line and does not survive dropping day two or day three.
+
+**The equivalence bound.** Before collection, we simulated the study's power from earlier collections of the same prompts through the same scraper. If the true gap were 0.10, the study would wrongly call it a pass 3% to 5% of the time for ChatGPT and 8% for Gemini.
+
+| True gap | ChatGPT pass, 95% | ChatGPT pass, 90% | Gemini pass, 90% |
+|---|---|---|---|
+| 0.000 | 1.00 | 1.00 | 0.88 |
+| 0.025 | 0.94 | 0.96 | 0.78 |
+| 0.050 | 0.68 | 0.77 | 0.52 |
+| 0.075 | 0.26 | 0.36 | 0.26 |
+| 0.100 | 0.03 | 0.05 | 0.08 |
+| 0.125 | 0.00 | 0.00 | 0.03 |
+
+The Gemini test is weaker, because its answers vary more from prompt to prompt. Where we report a pass, the gap is under 0.10 at the stated confidence: under 0.086 for Gemini.
+
+**Inconclusive is not the same as a null result.** An inconclusive result has an interval that is wider than the band and includes zero. It means the data cannot tell, and it is never evidence of no difference. None of this study's primary results is inconclusive. The ChatGPT results are real gaps, not failures to detect one. The Gemini result is a pass, which bounds the gap below 0.10. It does not show that the gap is zero; its interval excludes zero.
+
+**The interval leaves out day-to-day noise.** The resampling treats the three days as fixed, as in 009 and 011. Changes on one day that hit every prompt at once are not in the interval. Our simulation suggests false passes near the band edge could reach 8% to 12% instead of the stated rate. A pass near the edge, like Gemini's, is weaker evidence than its interval suggests.
+
+**The Gemini result may not hold today.** The Gemini app answered 115 of 119 questions on Gemini 3.5 Flash-Lite and 4 on Gemini 3.6 Flash, from November 6 to 10, 2026. In December, our other collections through the same scraper saw the free Gemini app report Gemini 4 Hydrogen, and Google is moving users to the Gemini 4 line. The Gemini comparison would need to be run again on the new model.
+
+**The references are DataForSEO's view of the apps.** The ChatGPT reference is the logged-out page, and the Gemini reference is a free personal account, both collected by a scraper. We did not compare the scrape with answers typed by hand. Logged-in, paid and Workspace users may get other models: paid ChatGPT plans run GPT-6 Sol, and Gemini Enterprise defaults to a different model. We suspect, and cannot confirm, that much Gemini use comes through paid plans and Workspace accounts. This study says nothing about them.
+
+**Brands, not sources.** The test is on which brands are named. Cited websites differ more, and we treat those results as description only.
+
+**No location.** Our prompts contain no location by design. The ChatGPT arms were set to the United States. The Gemini API's search has no location setting.
+
+**B2B software questions only.** The 40 synthetic questions cover 20 software categories. They are not real buyer phrasing. The results may not hold for consumer products, local services, other languages, follow-up questions, memory or personalized sessions.
+
+**Three days.** Each prompt ran once per arm on three days in November 2026. Either app can change without notice.
+
+**No brand is being judged.** This study compares ways of collecting answers. It names no brand from any answer.
+
+## Data and reproducibility
+
+- **Dataset:** [answers](/datasets/004-api-vs-ui/chatgpt-gemini-api-vs-app-answers.csv) (CC BY 4.0, 599 answers evaluated in this study), with a [datasheet](/datasets/004-api-vs-ui/chatgpt-gemini-api-vs-app-answers.datasheet.md) for the column dictionary. Brands appear as codes, so every overlap score in this article can be recomputed without naming a brand. A second set of brand codes keeps the apps' interface elements, for the robustness check. Answer text, search queries and full URLs are not released. The prompts are [published with experiment 009](/datasets/009-claude-model-fidelity/claude-api-vs-claude-ai-prompts.csv).
+- **Pre-registered spec:** [frozen at `42e7c75`](https://github.com/orchestra-code/aeo-experiments/blob/42e7c75/experiments/004-api-vs-ui/spec.md) on 2026-11-06. The [current spec](https://github.com/orchestra-code/aeo-experiments/blob/main/experiments/004-api-vs-ui/spec.md) adds the vendor list records, the notes from collection and the deviation log.
+- **Vendor list:** release r3 of our shared brand list (sha256 `a79738cffadc…`), shared with later studies on the same prompts. It names brands, so it is not published.
+- **Analysis code:** [experiments/004-api-vs-ui/](https://github.com/orchestra-code/aeo-experiments/tree/main/experiments/004-api-vs-ui), including the collection harness, the dry run on made-up data, the audits, the model and the figure code. Every pre-registered test, including the secondary ones, is in the [results report](https://github.com/orchestra-code/aeo-experiments/blob/main/experiments/004-api-vs-ui/results/model_report.md).
+
+## Changelog
+
+- 2026-12-24: draft.
