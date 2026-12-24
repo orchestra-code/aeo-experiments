@@ -1,0 +1,60 @@
+{
+ "rows": 30,
+ "complete": true,
+ "true_positive": 178,
+ "false_positive": 1,
+ "false_negative": 0,
+ "wrong_names_not_extracted": 0,
+ "precision": 0.994413407821229,
+ "recall": 1.0,
+ "per_arm": {
+  "cg_ui": {
+   "answers": 6,
+   "true_positive": 35,
+   "false_positive": 0,
+   "false_negative": 0,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "cg_api_low": {
+   "answers": 6,
+   "true_positive": 33,
+   "false_positive": 0,
+   "false_negative": 0,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "cg_api_plain": {
+   "answers": 6,
+   "true_positive": 29,
+   "false_positive": 0,
+   "false_negative": 0,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "gm_ui": {
+   "answers": 6,
+   "true_positive": 42,
+   "false_positive": 0,
+   "false_negative": 0,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "gm_api_plain": {
+   "answers": 6,
+   "true_positive": 39,
+   "false_positive": 1,
+   "false_negative": 0,
+   "precision": 0.975,
+   "recall": 1.0
+  }
+ },
+ "gate_precision": 0.95,
+ "gate_recall": 0.9,
+ "passes": true,
+ "sheet_sha256": "32ee6f62706ea0466e5e9a940fd7e6f2de9e72c3d123141fcb8045f526fea03d",
+ "key_sha256": "d512e60d4c1958cbe5c57fa0ce41e42d59ae596941ca79eaf595083edd2bc4c5",
+ "lexicon_sha256": "a79738cffadc76b53bd6a0b484bd0fa5044edd628a67e7c11fa42f470fda7d13",
+ "scored_on": "2026-12-24",
+ "signed_by": "Jim Wrubel"
+}
